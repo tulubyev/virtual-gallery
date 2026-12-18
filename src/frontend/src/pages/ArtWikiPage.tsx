@@ -485,7 +485,8 @@ const ArtWikiPage: React.FC = () => {
   }, [messages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesEndRef.current?.parentElement;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages]);
 
   async function checkAiStatus() {
@@ -523,12 +524,14 @@ const ArtWikiPage: React.FC = () => {
         body: JSON.stringify({ message: question, history }),
       });
       const data = await res.json();
-      const reply = data.reply ?? data.message ?? data.answer ?? 'Ответ получен.';
+      if (!res.ok) throw new Error('AI request failed');
+      const reply = data.reply ?? data.message ?? data.answer;
+      if (typeof reply !== 'string' || !reply.trim()) throw new Error('Empty AI reply');
       setMessages(prev => [...prev, { role: 'assistant', text: reply, time: now() }]);
     } catch {
       setMessages(prev => [
         ...prev,
-        { role: 'assistant', text: getDemoAnswer(question), time: now() },
+        { role: 'assistant', text: 'Не удалось получить ответ от ИИ-сервиса. Попробуйте позже.', time: now() },
       ]);
     } finally {
       setLoading(false);
@@ -554,7 +557,7 @@ const ArtWikiPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 -m-4 md:-m-6">
+    <div className="min-h-screen bg-gray-50 text-gray-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16">
         {/* Page Header */}
         <div className="text-center mb-10">
@@ -568,28 +571,9 @@ const ArtWikiPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Topic Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
-          {TOPIC_CARDS.map(card => {
-            const c = colorClasses[card.color] ?? colorClasses.purple;
-            return (
-              <button
-                key={card.label}
-                onClick={() => sendMessage(card.question)}
-                className={`bg-white/95 backdrop-blur-sm rounded-xl p-5 border border-gray-100 ${c.border} hover:shadow-md transition-all cursor-pointer group text-left`}
-              >
-                <div className={`w-10 h-10 ${c.bg} rounded-lg flex items-center justify-center mb-3 ${c.hover} transition-colors`}>
-                  <span className="text-xl">{card.icon}</span>
-                </div>
-                <h3 className="font-semibold text-gray-900 text-sm mb-1">{card.label}</h3>
-                <p className="text-xs text-gray-500">{card.description}</p>
-              </button>
-            );
-          })}
-        </div>
-
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start mb-12">
         {/* AI Chat */}
-        <div className="max-w-2xl mx-auto mb-12">
+        <div className="min-w-0">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
               <span className="text-xl">🤖</span>
@@ -600,15 +584,15 @@ const ArtWikiPage: React.FC = () => {
           <div className="bg-white/95 rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
             {/* Chat Header */}
             <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
                   <span className="text-xl">🤖</span>
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-semibold text-white">Art Assistant</h3>
                   <p className="text-white/70 text-xs">Эксперт по истории искусства</p>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="w-full sm:w-auto sm:ml-auto flex items-center justify-end gap-2">
                   {showClearConfirm ? (
                     <div className="flex items-center gap-2 bg-white/15 rounded-full px-3 py-1">
                       <span className="text-white text-xs">Очистить чат?</span>
@@ -734,6 +718,31 @@ const ArtWikiPage: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Topics follow the assistant on mobile and sit beside it on large screens. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 lg:pt-[4.5rem]">
+          {TOPIC_CARDS.map(card => {
+            const c = colorClasses[card.color] ?? colorClasses.purple;
+            return (
+              <button
+                key={card.label}
+                type="button"
+                disabled={loading}
+                onClick={() => sendMessage(card.question)}
+                className={`flex items-center gap-4 bg-white/95 rounded-xl p-4 border border-gray-100 ${c.border} hover:shadow-md transition-all text-left disabled:opacity-60`}
+              >
+                <span className={`w-10 h-10 shrink-0 ${c.bg} rounded-lg flex items-center justify-center ${c.hover}`} aria-hidden="true">
+                  <span className="text-xl">{card.icon}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-gray-900 text-sm mb-1">{card.label}</span>
+                  <span className="block text-xs text-gray-500">{card.description}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
         </div>
 
         {/* World Museums */}
