@@ -215,24 +215,11 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
         style={{ background: 'linear-gradient(135deg, #78350f 0%, #d97706 50%, #fbbf24 100%)' }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-2xl sm:text-3xl font-bold">Аукционы</h1>
+          <h1 className="sr-only">Аукционы</h1>
           <p className="mt-2 text-sm sm:text-base text-amber-50 max-w-2xl leading-relaxed">
             Смотрите лоты, следите за торгами и участвуйте в аукционах произведений искусства.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3 text-sm">
-            <Link to="/legal/auction-rules" className="rounded-lg border border-white/60 px-3 py-2 hover:bg-white/10">Правила аукциона</Link>
-            <a href="#auction-finance" className="rounded-lg border border-white/60 px-3 py-2 hover:bg-white/10">Задаток и расчёты</a>
-            <Link to="/torgi" className="rounded-lg border border-white/60 px-3 py-2 hover:bg-white/10">Объявленные торги</Link>
-            {(role === 'admin' || role === 'curator') && <Link to="/torgi/admin" className="rounded-lg bg-white px-3 py-2 font-semibold text-amber-900">Создать аукцион</Link>}
-          </div>
-        </div>
-      </section>
-
-      <section id="auction-finance" className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          <h2 className="font-semibold">Задаток и расчёты</h2>
-          <p className="mt-1">Условия внесения, возврата и зачёта обеспечения будут указаны в утверждённых правилах и извещении конкретного аукциона. Приём и возврат платежей на сайте пока не подключены.</p>
-          <p className="mt-1"><Link to="/legal/auction-rules" className="underline">Правила аукциона</Link> сейчас доступны в редакции проекта.</p>
+          {(role === 'admin' || role === 'curator') && <Link to="/torgi/admin" className="mt-4 inline-block rounded-lg bg-white px-3 py-2 text-sm font-semibold text-amber-900">Создать аукцион</Link>}
         </div>
       </section>
 
@@ -259,16 +246,15 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
       {/* ── Auction list ─────────────────────────────────────────────── */}
       <section className="py-6 sm:py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <h2 className="text-xl font-bold text-gray-900">Аукционы</h2>
-            <div className="flex gap-2 overflow-x-auto pb-1" aria-label="Фильтр аукционов">
+          <div className="mb-4">
+            <div className="mx-auto grid max-w-3xl grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Фильтр аукционов">
               {FILTERS.map(f => (
                 <button
                   key={f.value}
                   type="button"
                   onClick={() => setFilter(f.value)}
                   aria-pressed={filter === f.value}
-                  className={`min-h-10 shrink-0 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`min-h-10 w-full px-2 py-2 rounded-lg text-sm font-medium transition-colors ${
                     filter === f.value
                       ? 'bg-amber-600 text-white'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -429,6 +415,20 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
           </div>
         </div>
       </section>
+
+      <section id="auction-finance" className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <h2 className="font-semibold">Задаток и расчёты</h2>
+          <p className="mt-1">Условия внесения, возврата и зачёта обеспечения будут указаны в утверждённых правилах и извещении конкретного аукциона. Приём и возврат платежей на сайте пока не подключены.</p>
+          <p className="mt-1"><Link to="/legal/auction-rules" className="underline">Правила аукциона</Link> сейчас доступны в редакции проекта.</p>
+        </div>
+      </section>
+
+      <nav aria-label="Информация об аукционе" className="mx-auto flex max-w-7xl flex-wrap justify-center gap-2 px-4 pb-8 sm:px-6 lg:px-8">
+        <Link to="/legal/auction-rules" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Правила аукциона</Link>
+        <a href="#auction-finance" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Задаток и расчёты</a>
+        <Link to="/torgi" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Объявленные торги</Link>
+      </nav>
 
       {/* ── Bid modal ────────────────────────────────────────────────── */}
       {bidModal.open && bidModal.lot && (
