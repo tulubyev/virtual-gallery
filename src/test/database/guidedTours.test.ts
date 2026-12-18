@@ -1,0 +1,64 @@
+import express from 'express';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import fs from 'fs';
+import path from 'path';
+import type { Pool } from 'pg';
+import { describeDb, isolatedPool } from './biddingHarness';
+
+const mockDb: { pool: any } = { pool: null };
+jest.mock('../../config/database', () => ({ __esModule: true, default: { query: (...args: any[]) => mockDb.pool.query(...args), connect: () => mockDb.pool.connect() } }));
+process.env.JWT_SECRET = 'tour_api_test_secret_0123456789abcdef';
+import { accessControl } from '../../middleware/accessPolicy';
+import toursRouter from '../../routes/guidedTours';
+
+describeDb('экскурсии: права, запись и вместимость (PostgreSQL)', () => {
+  let pool: Pool; let schema: string; let app: express.Application;
+  let guide: number; let guide2: number; let visitor: number; let visitor2: number;
+  const token = (id: number) => `Bearer ${jwt.sign({ userId: id }, process.env.JWT_SECRET!, { expiresIn: '1h' })}`;
+  const auth = (id: number) => ({ Authorization: token(id) });
+  beforeAll(async () => {
+    ({pool, schema} = await isolatedPool()); mockDb.pool = pool;
+    await pool.query(`CREATE TABLE users (user_id SERIAL PRIMARY KEY, username TEXT, email TEXT, role TEXT, must_change_password BOOLEAN DEFAULT false, password_changed_at TIMESTAMPTZ)`);
+    await pool.query(fs.readFileSync(path.join(__dirname, '../../database/migrations/008_guided_tours.sql'), 'utf8'));
+    const result = await pool.query(`INSERT INTO users (username,email,role) VALUES ('guide','g@example.org','tour_guide'),('guide2','g2@example.org','tour_guide'),('one','1@example.org','user'),('two','2@example.org','user') RETURNING user_id`);
+    [guide, guide2, visitor, visitor2] = result.rows.map((r: any) => r.user_id);
+    app = express(); app.use(express.json()); app.use('/api', accessControl); app.use('/api/tours', toursRouter);
+  });
+  afterAll(async () => { await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await pool.end(); });
+  it('публикация, защита ссылки и одновременная запись без превышения вместимости', async () => {
+    const data = {title:'Экскурсия', description:'Залы', starts_at:new Date(Date.now()+3600000).toISOString(), duration_minutes:60, capacity:1, meeting_url:'https://example.org/meeting-secret'};
+    expect((await request(app).post('/api/tours').set(auth(visitor)).send(data)).status).toBe(403);
+    expect((await request(app).post('/api/tours').send(data)).status).toBe(401);
+    const created = await request(app).post('/api/tours').set(auth(guide)).send(data);
+    expect(created.status).toBe(201);
+    const id = created.body.tour.id;
+    expect((await request(app).post(`/api/tours/${id}/status`).set(auth(guide2)).send({status:'published'})).status).toBe(404);
+    expect((await request(app).post(`/api/tours/${id}/status`).set(auth(guide)).send({status:'published'})).status).toBe(200);
+    const list = await request(app).get('/api/tours');
+    expect(list.body.tours).toHaveLength(1);
+    expect(JSON.stringify(list.body)).not.toContain('meeting-secret');
+    expect((await request(app).get(`/api/tours/${id}/join`).set(auth(visitor))).status).toBe(404);
+    const results = await Promise.all([visitor, visitor2].map(who => request(app).post(`/api/tours/${id}/register`).set(auth(who))));
+    expect(results.map(r => r.status).sort()).toEqual([200,409]);
+    const winner = results[0].status === 200 ? visitor : visitor2;
+    const loser = winner === visitor ? visitor2 : visitor;
+    expect((await request(app).get(`/api/tours/${id}/join`).set(auth(winner))).body.meeting_url).toBe('https://example.org/meeting-secret');
+    expect((await request(app).patch(`/api/tours/${id}/state`).set(auth(winner)).send({room_id:'hall'})).status).toBe(403);
+    expect((await request(app).patch(`/api/tours/${id}/state`).set(auth(guide2)).send({room_id:'hall'})).status).toBe(404);
+    expect((await request(app).patch(`/api/tours/${id}/state`).set(auth(guide)).send({room_id:'hall', artwork_id:'12'})).status).toBe(200);
+    expect((await request(app).get(`/api/tours/${id}/state`).set(auth(winner))).body).toMatchObject({presenter_room_id:'hall', presenter_artwork_id:'12', is_guide:false});
+    expect((await request(app).get(`/api/tours/${id}/state`).set(auth(loser))).status).toBe(404);
+    expect((await request(app).get(`/api/tours/${id}/join`).set(auth(loser))).status).toBe(404);
+    expect((await request(app).get(`/api/tours/${id}/participants`).set(auth(guide2))).status).toBe(404);
+    const participants = await request(app).get(`/api/tours/${id}/participants`).set(auth(guide));
+    expect(participants.body.participants).toHaveLength(1);
+    expect(JSON.stringify(participants.body)).not.toContain('@example.org');
+    expect((await request(app).patch(`/api/tours/${id}/meeting`).set(auth(guide)).send({meeting_url:'javascript:alert(1)'})).status).toBe(400);
+    expect((await request(app).post(`/api/tours/${id}/register`).set(auth(winner))).status).toBe(200);
+    expect((await request(app).get('/api/tours/my-registrations').set(auth(winner))).body.ids).toEqual([String(id)]);
+    expect((await request(app).post(`/api/tours/${id}/unregister`).set(auth(winner))).status).toBe(200);
+    expect((await request(app).get(`/api/tours/${id}/join`).set(auth(winner))).status).toBe(404);
+    expect((await request(app).post(`/api/tours/${id}/register`).set(auth(loser))).status).toBe(200);
+  });
+});

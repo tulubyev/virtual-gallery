@@ -145,7 +145,7 @@ const HomePage: React.FC = () => {
       ══════════════════════════════════════════════ */}
       <div
         className="relative bg-gray-900"
-        style={{ height: '70vh', minHeight: '420px', maxHeight: '700px' }}
+        style={{ height: 'clamp(220px, 48vw, 520px)' }}
       >
         {/* Background slides — CSS background-image (matches HTML original) */}
         {slides.map((slide, i) => (
@@ -155,8 +155,8 @@ const HomePage: React.FC = () => {
               position: 'absolute',
               inset: 0,
               backgroundImage: `url('${slide.image_url}')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center 30%',
+              backgroundSize: 'contain',
+              backgroundPosition: 'center',
               backgroundRepeat: 'no-repeat',
               opacity: i === currentSlide ? 1 : 0,
               transition: 'opacity 1s ease-in-out',
@@ -203,9 +203,9 @@ const HomePage: React.FC = () => {
       <div className="bg-white border-b border-gray-100 py-3">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-center gap-4">
           {activeSlide && (
-            <p className="flex items-center gap-2 text-indigo-700 text-sm font-medium bg-indigo-50 px-4 py-1.5 rounded-full border border-indigo-100">
+            <p className="flex max-w-[calc(100%-2rem)] min-w-0 items-center gap-2 text-indigo-700 text-sm font-medium bg-indigo-50 px-4 py-1.5 rounded-full border border-indigo-100">
               <MapPin className="h-3.5 w-3.5 text-indigo-400 flex-shrink-0" />
-              <span className="truncate max-w-xs">{activeSlide.title} — {activeSlide.artist}</span>
+              <span className="min-w-0 truncate max-w-xs">{activeSlide.title} — {activeSlide.artist}</span>
             </p>
           )}
           {!loaded && (

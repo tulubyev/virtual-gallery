@@ -297,7 +297,7 @@ const App: React.FC = () => {
                 <Route path="/rooms/:id" element={<RoomPage />} />
                 <Route path="/virtual-gallery" element={<VirtualGalleryPage />} />
                 <Route path="/gallery-3d" element={<VirtualGalleryPage />} />
-                <Route path="/auction" element={<AuctionPage />} />
+                <Route path="/auction" element={<AuctionPage role={currentUser?.role} />} />
                 <Route path="/torgi" element={<TorgiListPage />} />
                 <Route path="/torgi/admin" element={guard(['curator', 'admin'], <TorgiAdminPage />)} />
                 <Route path="/change-password" element={currentUser

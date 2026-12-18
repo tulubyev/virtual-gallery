@@ -432,7 +432,7 @@ const ArtworksPage: React.FC = () => {
       {/* Pagination */}
       {filteredAndSortedArtworks.length > 0 && (
         <div className="flex justify-center mt-12">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap justify-center items-center gap-2">
             <Button variant="outline" size="sm">Предыдущая</Button>
             <div className="flex gap-1">
               {[1, 2, 3, 4, 5].map(page => (

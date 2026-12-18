@@ -609,7 +609,7 @@ const GalleryR3F: React.FC<Props> = ({ room, items, roomNames = {}, arrivedFrom 
 
   if (!webglSupported) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0e0e14', color: '#ccc', textAlign: 'center', gap: 16, padding: 24 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', background: '#0e0e14', color: '#ccc', textAlign: 'center', gap: 16, padding: 24 }}>
         <div style={{ fontSize: 48 }}>🖼</div>
         <div style={{ fontSize: 20, fontWeight: 600, color: '#fff' }}>3D-галерея недоступна</div>
         <div style={{ fontSize: 14, color: '#888', maxWidth: 360 }}>

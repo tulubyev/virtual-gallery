@@ -1,10 +1,11 @@
 // src/frontend/src/pages/VirtualGalleryPage.tsx
-import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import styled from 'styled-components';
 import { Artwork } from '../types';
 import { textureSource } from '../lib/gallery/imageUrls';
 import { useMediaConfig } from '../lib/gallery/useMediaConfig';
 import { normalizeConfig, roomLayout, placedArtworks, type Assignment, type GalleryConfig, type RoomSpec } from '../lib/gallery/roomSpec';
+import { fetchWithAuth } from '../services/api';
 import type { PlacedItem } from '../components/GalleryR3F';
 
 const GalleryR3F = React.lazy(() => import('../components/GalleryR3F'));
@@ -18,7 +19,7 @@ const LoadingSpinner = styled.div`
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  height: 100vh;
+  height: 100%;
   background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
   color: white;
   gap: 1.5rem;
@@ -62,8 +63,9 @@ const ModalContent = styled.div`
   background: white;
   padding: 2rem;
   border-radius: 8px;
-  max-width: 80%;
-  max-height: 80%;
+  width: min(680px, calc(100% - 2rem));
+  max-height: min(80dvh, 760px);
+  box-sizing: border-box;
   overflow-y: auto;
   position: relative;
 `;
@@ -82,7 +84,10 @@ const CloseButton = styled.button`
 
 const ArtworkImage = styled.img`
   max-width: 100%;
-  max-height: 400px;
+  max-height: min(45dvh, 400px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
   display: block;
   margin: 0 auto;
 `;
@@ -154,6 +159,12 @@ const VirtualGalleryPage: React.FC = () => {
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [arrivedFrom, setArrivedFrom] = useState<string | null>(null);
   const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const [tourMode, setTourMode] = useState<'loading' | 'guide' | 'visitor' | 'error'>('loading');
+  const [tourError, setTourError] = useState('');
+  const tourStarted = useRef(false);
+  const lastGuideSelection = useRef('');
+  const tourSendQueue = useRef<Promise<void>>(Promise.resolve());
+  const tourId = new URLSearchParams(window.location.search).get('tour');
   const narrow = useIsNarrow();
   const media = useMediaConfig();
 
@@ -189,15 +200,71 @@ const VirtualGalleryPage: React.FC = () => {
     [config],
   );
 
+  useEffect(() => {
+    if (!tourId || !config) return;
+    if (!/^[1-9]\d{0,14}$/.test(tourId)) { setTourMode('error'); setTourError('Неверный номер экскурсии.'); return; }
+    let active = true;
+    let inFlight = false;
+    const poll = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await fetchWithAuth(`/api/tours/${encodeURIComponent(tourId)}/state`);
+        if (!response.ok) throw new Error('Экскурсия недоступна или соединение прервано.');
+        const state = await response.json();
+        if (!active) return;
+        const mode = state.is_guide ? 'guide' : 'visitor';
+        if (state.presenter_room_id && config.rooms.some(room => room.id === state.presenter_room_id) &&
+            (mode === 'visitor' || !tourStarted.current)) {
+          setSelectedRoomId(state.presenter_room_id);
+          setArrivedFrom(null);
+        }
+        const key = `${state.presenter_room_id ?? ''}:${state.presenter_artwork_id ?? ''}`;
+        if ((mode === 'visitor' && key !== lastGuideSelection.current) || (mode === 'guide' && !tourStarted.current)) {
+          lastGuideSelection.current = key;
+          const room = config.rooms.find(item => item.id === state.presenter_room_id);
+          const assignment = room && Object.values(room.artworkAssignments).find(item => item && String(item.id) === state.presenter_artwork_id);
+          setSelectedArtwork(assignment && room ? toArtwork(assignment, room.id) : null);
+        }
+        tourStarted.current = true;
+        setTourMode(mode);
+        setTourError('');
+      } catch (error) {
+        if (active) { setTourMode('error'); setTourError((error as Error).message); }
+      } finally { inFlight = false; }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 3000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [tourId, config]);
+
+  useEffect(() => {
+    if (!tourId || tourMode !== 'guide' || !selectedRoomId) return;
+    let active = true;
+    tourSendQueue.current = tourSendQueue.current.catch(() => {}).then(async () => {
+      if (!active) return;
+      const response = await fetchWithAuth(`/api/tours/${encodeURIComponent(tourId)}/state`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room_id: selectedRoomId, artwork_id: selectedArtwork ? String(selectedArtwork.id) : null }),
+      });
+      if (!response.ok) throw new Error('Не удалось передать зал участникам.');
+    }).catch(error => { if (active) setTourError(error.message); });
+    return () => { active = false; };
+  }, [tourId, tourMode, selectedRoomId, selectedArtwork]);
+
   // Через дверь: появляемся у двери, ведущей обратно; из списка залов — у входа по умолчанию.
   const goThroughDoor = useCallback((toId: string) => {
+    if (tourId && tourMode !== 'guide') return;
+    setSelectedArtwork(null);
     setArrivedFrom(selectedRoomId);
     setSelectedRoomId(toId);
-  }, [selectedRoomId]);
+  }, [selectedRoomId, tourId, tourMode]);
   const pickRoom = useCallback((id: string) => {
+    if (tourId && tourMode !== 'guide') return;
+    setSelectedArtwork(null);
     setArrivedFrom(null);
     setSelectedRoomId(id);
-  }, []);
+  }, [tourId, tourMode]);
 
   const handleExitVR = () => window.history.back();
 
@@ -234,7 +301,11 @@ const VirtualGalleryPage: React.FC = () => {
 
   // ── Gallery: 3D view + room nav panel ────────────────────────────────────
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100vh', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100%', height: 'min(70svh, 720px)', minHeight: '320px', overflow: 'hidden' }}>
+
+      {tourId && <div role="status" style={{ position: 'absolute', zIndex: 20, right: 12, bottom: 12, maxWidth: 'min(320px, 85vw)', padding: '8px 12px', borderRadius: 8, background: 'rgba(20,20,35,.92)', color: 'white', fontSize: 13 }}>
+        {tourError || (tourMode === 'guide' ? 'Вы ведёте группу: участники следуют за выбранным залом.' : tourMode === 'visitor' ? 'Экскурсия: зал выбирает экскурсовод.' : 'Подключение к экскурсии…')}
+      </div>}
 
       {/* 3D canvas */}
       <Suspense fallback={
@@ -301,6 +372,7 @@ const VirtualGalleryPage: React.FC = () => {
               <button
                 key={room.id}
                 onClick={() => pickRoom(room.id)}
+                disabled={!!tourId && tourMode !== 'guide'}
                 style={{
                   background: bg,
                   border: isActive ? '1px solid rgba(130,100,255,0.7)' : '1px solid rgba(255,255,255,0.06)',

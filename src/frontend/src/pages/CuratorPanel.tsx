@@ -201,7 +201,7 @@ const selectCls = 'w-full px-3 py-2.5 border rounded-xl focus:outline-none focus
 const CuratorPanel: React.FC = () => {
   // ── UI state ──────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('gallery');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
 
   // ── Сводка и очередь на проверку (реальные данные) ────────────────────────
   const { data: overview } = useOverview();
@@ -722,7 +722,7 @@ const CuratorPanel: React.FC = () => {
 
       {/* ──────────────────── MAIN CONTENT ──────────────────── */}
       <div className="flex-1 min-w-0 overflow-auto">
-        <div className="p-6 max-w-screen-xl">
+        <div className="p-3 sm:p-6 max-w-screen-xl">
 
           {/* Page title */}
           <div className="mb-6 flex items-center justify-between">
@@ -736,7 +736,7 @@ const CuratorPanel: React.FC = () => {
 
           {/* Stats strip */}
           <div className="mb-6 overflow-x-auto">
-            <div className="grid min-w-[640px] grid-cols-4 items-stretch gap-4">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 lg:grid-cols-4 items-stretch gap-3">
             {stats.map((stat, i) => (
               <Card key={i} className="border-0 shadow-sm">
                 <CardContent className="p-4">
@@ -795,10 +795,10 @@ const CuratorPanel: React.FC = () => {
                   <Loader2 className="h-6 w-6 animate-spin mr-2" />Загрузка конфигурации…
                 </div>
               ) : galleryConfig ? (
-                <div className="flex gap-5">
+                <div className="flex flex-col lg:flex-row gap-5">
                   {/* Rooms panel */}
                   {!roomsPanelCollapsed && (
-                    <div className="w-72 shrink-0">
+                    <div className="w-full lg:w-72 shrink-0">
                       <Card className="border-0 shadow-sm">
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between">

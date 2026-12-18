@@ -1,445 +1,86 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { 
-  Map,
-  Users,
-  Clock,
-  Star,
-  GalleryVerticalEnd,
-  MessageSquare,
-  Play,
-  Flag,
-  BarChart3,
-  Eye,
-  Heart,
-  Sparkles,
-} from 'lucide-react';
+import { createTour, formatTourDate, joinTour, listMyTours, participantsForTour, setMeetingLink, setTourStatus, type GuidedTour } from '../lib/guidedTours';
 
-interface Tour {
-  id: number;
-  title: string;
-  description: string;
-  duration: string;
-  participants: number;
-  rating: number;
-  status: 'scheduled' | 'ongoing' | 'completed' | 'cancelled';
-  scheduledDate: string;
-  scheduledTime: string;
-}
-
-interface Visitor {
-  id: number;
-  name: string;
-  email: string;
-  joinedTour: string;
-  engagement: number;
-}
-
+type Participant = { user_id: number; username: string; created_at: string };
+const input = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900';
+const labels: Record<GuidedTour['status'], string> = { draft: 'Черновик', published: 'Опубликована', cancelled: 'Отменена', completed: 'Завершена' };
 const TourGuidePanel: React.FC = () => {
-  const [activeTab, setActiveTab] = useState('dashboard');
-  const [tours, setTours] = useState<Tour[]>([
-    {
-      id: 1,
-      title: 'Введение в современное искусство',
-      description: 'Обзор основных направлений современного искусства',
-      duration: '45 мин',
-      participants: 12,
-      rating: 4.7,
-      status: 'scheduled',
-      scheduledDate: '2023-11-20',
-      scheduledTime: '14:00'
-    },
-    {
-      id: 2,
-      title: 'История импрессионизма',
-      description: 'Путешествие через эпоху импрессионизма',
-      duration: '60 мин',
-      participants: 8,
-      rating: 4.9,
-      status: 'ongoing',
-      scheduledDate: '2023-11-20',
-      scheduledTime: '16:00'
-    },
-    {
-      id: 3,
-      title: 'Цифровые инсталляции',
-      description: 'Интерактивные цифровые произведения искусства',
-      duration: '50 мин',
-      participants: 15,
-      rating: 4.5,
-      status: 'completed',
-      scheduledDate: '2023-11-19',
-      scheduledTime: '15:00'
-    }
-  ]);
-
-  // Серверной части туров пока нет (нет таблиц и API), поэтому цифр нет: прочерки вместо выдуманных значений.
-  const stats = [
-    { title: 'Всего туров', value: '—', change: 'нет данных' },
-    { title: 'Проведено', value: '—', change: 'нет данных' },
-    { title: 'Участников', value: '—', change: 'нет данных' },
-    { title: 'Средний рейтинг', value: '—', change: 'нет данных' },
-  ];
-
-  const visitors: Visitor[] = [];
-
-  const handleStartTour = (tourId: number) => {
-    setTours(tours.map(tour => 
-      tour.id === tourId ? { ...tour, status: 'ongoing' } : tour
-    ));
-  };
-
-  const handleCompleteTour = (tourId: number) => {
-    setTours(tours.map(tour => 
-      tour.id === tourId ? { ...tour, status: 'completed' } : tour
-    ));
-  };
-
-  return (
-    <div className="container mx-auto py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Панель гида</h1>
-        <p className="text-muted-foreground">Управление виртуальными турами и взаимодействие с участниками</p>
-      </div>
-
-      <div className="mb-6 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-        Модуль туров ещё не подключён к серверу: расписание ниже — образец оформления и не сохраняется,
-        статистика и список участников появятся вместе с серверной частью.
-      </div>
-
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {stats.map((stat, index) => (
-          <Card key={index}>
-            <CardHeader className="pb-2">
-              <CardDescription>{stat.title}</CardDescription>
-              <CardTitle className="text-2xl">{stat.value}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center text-sm text-muted-foreground">{stat.change}</div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex space-x-4 mb-6 border-b">
-        <button
-          className={`pb-3 px-1 ${activeTab === 'dashboard' ? 'border-b-2 border-primary text-primary font-medium' : 'text-muted-foreground'}`}
-          onClick={() => setActiveTab('dashboard')}
-        >
-          Дашборд
-        </button>
-        <button
-          className={`pb-3 px-1 ${activeTab === 'tours' ? 'border-b-2 border-primary text-primary font-medium' : 'text-muted-foreground'}`}
-          onClick={() => setActiveTab('tours')}
-        >
-          Мои туры
-        </button>
-        <button
-          className={`pb-3 px-1 ${activeTab === 'participants' ? 'border-b-2 border-primary text-primary font-medium' : 'text-muted-foreground'}`}
-          onClick={() => setActiveTab('participants')}
-        >
-          Участники
-        </button>
-        <button
-          className={`pb-3 px-1 ${activeTab === 'analytics' ? 'border-b-2 border-primary text-primary font-medium' : 'text-muted-foreground'}`}
-          onClick={() => setActiveTab('analytics')}
-        >
-          Аналитика
-        </button>
-        <div className="flex-1" />
-        <Link to="/artwiki" className="pb-3 px-1 flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors">
-          ArtWiki
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-            <Sparkles className="h-2.5 w-2.5" />
-            AI
-          </span>
-        </Link>
-        <Link to="/rag" className="pb-3 px-1 flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors">
-          RAG
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-            <Sparkles className="h-2.5 w-2.5" />
-            AI
-          </span>
-        </Link>
-      </div>
-
-      {/* Content based on active tab */}
-      {activeTab === 'dashboard' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Upcoming Tours */}
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Предстоящие туры</CardTitle>
-                <Button variant="outline" size="sm">Просмотреть все</Button>
-              </div>
-              <CardDescription>Запланированные виртуальные туры</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {tours.filter(tour => tour.status !== 'completed').map(tour => (
-                  <div key={tour.id} className="border rounded-lg p-4">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h4 className="font-medium">{tour.title}</h4>
-                        <p className="text-sm text-muted-foreground mt-1">{tour.description}</p>
-                      </div>
-                      <Badge variant={
-                        tour.status === 'scheduled' ? 'default' : 
-                        tour.status === 'ongoing' ? 'secondary' : 'outline'
-                      }>
-                        {tour.status === 'scheduled' ? 'Запланирован' : 
-                         tour.status === 'ongoing' ? 'В процессе' : 'Завершен'}
-                      </Badge>
-                    </div>
-                    <div className="flex justify-between items-center mt-3">
-                      <div className="flex items-center text-sm text-muted-foreground">
-                        <Clock className="h-4 w-4 mr-1" />
-                        <span>{tour.duration}</span>
-                        <Users className="h-4 w-4 ml-4 mr-1" />
-                        <span>{tour.participants} участников</span>
-                      </div>
-                      <div className="flex items-center">
-                        <Star className="h-4 w-4 text-yellow-500 mr-1" />
-                        <span>{tour.rating}</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-between items-center mt-3">
-                      <div className="text-sm text-muted-foreground">
-                        {tour.scheduledDate} в {tour.scheduledTime}
-                      </div>
-                      <div className="flex space-x-2">
-                        {tour.status === 'scheduled' && (
-                          <Button size="sm" onClick={() => handleStartTour(tour.id)}>
-                            <Play className="h-4 w-4 mr-1" />
-                            Начать
-                          </Button>
-                        )}
-                        {tour.status === 'ongoing' && (
-                          <Button size="sm" variant="outline" onClick={() => handleCompleteTour(tour.id)}>
-                            <Flag className="h-4 w-4 mr-1" />
-                            Завершить
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Quick Actions */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Быстрые действия</CardTitle>
-              <CardDescription>Часто используемые функции</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <Button className="w-full justify-start">
-                  <Map className="h-4 w-4 mr-2" />
-                  Создать тур
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <MessageSquare className="h-4 w-4 mr-2" />
-                  Ответить на вопросы
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <GalleryVerticalEnd className="h-4 w-4 mr-2" />
-                  Показать экспонаты
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <Star className="h-4 w-4 mr-2" />
-                  Оставить отзыв
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {activeTab === 'tours' && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Все туры</CardTitle>
-              <Button>
-                <Map className="h-4 w-4 mr-2" />
-                Создать тур
-              </Button>
-            </div>
-            <CardDescription>Управление виртуальными турами</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="border-b">
-                  <tr>
-                    <th className="text-left p-4">Название</th>
-                    <th className="text-left p-4">Описание</th>
-                    <th className="text-left p-4">Продолжительность</th>
-                    <th className="text-left p-4">Участники</th>
-                    <th className="text-left p-4">Рейтинг</th>
-                    <th className="text-left p-4">Статус</th>
-                    <th className="text-left p-4">Дата</th>
-                    <th className="text-left p-4">Действия</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tours.map(tour => (
-                    <tr key={tour.id} className="border-b hover:bg-muted/50">
-                      <td className="p-4 font-medium">{tour.title}</td>
-                      <td className="p-4 text-sm text-muted-foreground max-w-xs truncate">{tour.description}</td>
-                      <td className="p-4">{tour.duration}</td>
-                      <td className="p-4">{tour.participants}</td>
-                      <td className="p-4">
-                        <div className="flex items-center">
-                          <Star className="h-4 w-4 text-yellow-500 mr-1" />
-                          <span>{tour.rating}</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <Badge variant={
-                          tour.status === 'scheduled' ? 'default' : 
-                          tour.status === 'ongoing' ? 'secondary' : 
-                          tour.status === 'completed' ? 'outline' : 'destructive'
-                        }>
-                          {tour.status === 'scheduled' ? 'Запланирован' : 
-                           tour.status === 'ongoing' ? 'В процессе' : 
-                           tour.status === 'completed' ? 'Завершен' : 'Отменен'}
-                        </Badge>
-                      </td>
-                      <td className="p-4">{tour.scheduledDate} в {tour.scheduledTime}</td>
-                      <td className="p-4">
-                        <div className="flex space-x-2">
-                          {tour.status === 'scheduled' && (
-                            <Button size="sm" onClick={() => handleStartTour(tour.id)}>
-                              <Play className="h-4 w-4 mr-1" />
-                              Начать
-                            </Button>
-                          )}
-                          {tour.status === 'ongoing' && (
-                            <Button size="sm" variant="outline" onClick={() => handleCompleteTour(tour.id)}>
-                              <Flag className="h-4 w-4 mr-1" />
-                              Завершить
-                            </Button>
-                          )}
-                          <Button size="sm" variant="outline">
-                            <MessageSquare className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === 'participants' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Участники туров</CardTitle>
-            <CardDescription>Информация об участниках ваших туров</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="border-b">
-                  <tr>
-                    <th className="text-left p-4">Имя</th>
-                    <th className="text-left p-4">Email</th>
-                    <th className="text-left p-4">Присоединился к</th>
-                    <th className="text-left p-4">Вовлеченность</th>
-                    <th className="text-left p-4">Действия</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visitors.map(visitor => (
-                    <tr key={visitor.id} className="border-b hover:bg-muted/50">
-                      <td className="p-4 font-medium">{visitor.name}</td>
-                      <td className="p-4 text-sm text-muted-foreground">{visitor.email}</td>
-                      <td className="p-4">{visitor.joinedTour}</td>
-                      <td className="p-4">
-                        <div className="flex items-center">
-                          <div className="w-24 bg-muted rounded-full h-2 mr-2">
-                            <div 
-                              className="bg-primary h-2 rounded-full" 
-                              style={{ width: `${visitor.engagement}%` }}
-                            ></div>
-                          </div>
-                          <span>{visitor.engagement}%</span>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex space-x-2">
-                          <Button size="sm" variant="outline">
-                            <MessageSquare className="h-4 w-4" />
-                          </Button>
-                          <Button size="sm" variant="outline">
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {visitors.length === 0 && (
-                    <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Данных об участниках пока нет</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === 'analytics' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Аналитика туров</CardTitle>
-            <CardDescription>Статистика ваших виртуальных туров</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Популярность туров</CardTitle>
-                  <CardDescription>Рейтинги и отзывы по турам</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
-                    <BarChart3 className="h-12 w-12 text-primary/20" />
-                    <p className="ml-4 text-muted-foreground">График популярности</p>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardHeader>
-                  <CardTitle>Вовлеченность участников</CardTitle>
-                  <CardDescription>Уровень вовлеченности по турам</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
-                    <Heart className="h-12 w-12 text-primary/20" />
-                    <p className="ml-4 text-muted-foreground">График вовлеченности</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+  const [tours, setTours] = useState<GuidedTour[] | null>(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [date, setDate] = useState('');
+  const [duration, setDuration] = useState('60');
+  const [capacity, setCapacity] = useState('20');
+  const [meetingUrl, setMeetingUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [participants, setParticipants] = useState<{id: string | number; rows: Participant[]} | null>(null);
+  const [meeting, setMeeting] = useState<{id: string | number; url: string} | null>(null);
+  const [meetingEdit, setMeetingEdit] = useState<string | number | null>(null);
+  const [newMeetingUrl, setNewMeetingUrl] = useState('');
+  const load = async () => { try { setTours(await listMyTours()); setError(''); } catch (e) { setError((e as Error).message); } };
+  useEffect(() => { void load(); }, []);
+  async function create(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      await createTour({ title, description, starts_at: new Date(date).toISOString(), duration_minutes: Number(duration), capacity: Number(capacity), meeting_url: meetingUrl || null });
+      setTitle(''); setDescription(''); setDate(''); setMeetingUrl('');
+      setMessage('Черновик сохранён. Проверьте его и опубликуйте.'); await load();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function change(tour: GuidedTour, status: string) {
+    if (status === 'cancelled' && !window.confirm(`Отменить экскурсию «${tour.title}»?`)) return;
+    setBusy(true); setError(''); setMessage('');
+    try { await setTourStatus(tour.id, status); setMessage('Статус экскурсии изменён.'); await load(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function showParticipants(id: string | number) {
+    setBusy(true); setError('');
+    try { const data = await participantsForTour(id); setParticipants({ id, rows: data.participants }); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function showMeeting(id: string | number) {
+    setBusy(true); setError(''); setMeeting(null);
+    try { const data = await joinTour(id); setMeeting({ id, url: data.meeting_url }); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function saveMeeting(id: string | number) {
+    setBusy(true); setError(''); setMessage('');
+    try { await setMeetingLink(id, newMeetingUrl); setMeetingEdit(null); setNewMeetingUrl(''); setMessage('Ссылка сохранена.'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-3xl font-semibold">Кабинет экскурсовода</h1><p className="mt-2 text-gray-600">Планируйте встречи и управляйте записью посетителей.</p></div><Link to="/tours" className="text-sm font-medium text-indigo-700 underline">Посмотреть афишу</Link></div>
+    {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {message && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{message}</p>}
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <form onSubmit={create} className="space-y-4 rounded-xl border bg-white p-5">
+        <h2 className="text-xl font-semibold">Новая экскурсия</h2>
+        <label className="block text-sm">Название<input className={input} required maxLength={180} value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <label className="block text-sm">Описание<textarea className={input} rows={3} maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label className="block text-sm">Дата и время<input className={input} type="datetime-local" required value={date} onChange={e => setDate(e.target.value)} /></label>
+        <div className="grid grid-cols-2 gap-3"><label className="text-sm">Длительность, мин<input className={input} type="number" min="10" max="480" required value={duration} onChange={e => setDuration(e.target.value)} /></label><label className="text-sm">Число мест<input className={input} type="number" min="1" max="500" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label></div>
+        <label className="block text-sm">Ссылка на голосовую связь (HTTPS)<input className={input} type="url" placeholder="https://…" value={meetingUrl} onChange={e => setMeetingUrl(e.target.value)} /><span className="mt-1 block text-xs text-gray-500">Используйте аудиовстречу без видео. Ссылку получат только записавшиеся участники.</span></label>
+        <button disabled={busy} className="min-h-10 rounded-lg bg-indigo-700 px-4 text-sm font-medium text-white disabled:opacity-50">Сохранить черновик</button>
+      </form>
+      <section><h2 className="mb-3 text-xl font-semibold">Мои экскурсии</h2>
+        {tours === null && !error ? <p>Загрузка…</p> : tours?.length === 0 ? <p className="rounded-xl border bg-white p-5 text-gray-600">Экскурсий пока нет. Создайте первую.</p> : <div className="space-y-3">{tours?.map(tour => <article key={tour.id} className="rounded-xl border bg-white p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold">{tour.title}</h3><span className="rounded-full bg-gray-100 px-2 py-1 text-xs">{labels[tour.status]}</span></div>
+          <p className="mt-1 text-sm text-gray-600">{formatTourDate(tour.starts_at)} · {tour.duration_minutes} мин · {tour.registered} из {tour.capacity} мест</p>
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            {tour.status === 'draft' && <button type="button" disabled={busy} onClick={() => void change(tour, 'published')} className="rounded-lg bg-indigo-700 px-3 py-2 text-white disabled:opacity-50">Опубликовать</button>}
+            {tour.status === 'published' && <><Link to={`/galleries?tour=${encodeURIComponent(tour.id)}`} className="rounded-lg bg-indigo-700 px-3 py-2 text-white">Вести экскурсию</Link><button type="button" disabled={busy} onClick={() => void showMeeting(tour.id)} className="rounded-lg border px-3 py-2">Голосовая связь</button><button type="button" disabled={busy} onClick={() => void showParticipants(tour.id)} className="rounded-lg border px-3 py-2">Участники</button><button type="button" disabled={busy} onClick={() => void change(tour, 'completed')} className="rounded-lg border px-3 py-2">Завершить</button></>}
+            {(tour.status === 'draft' || tour.status === 'published') && <button type="button" disabled={busy} onClick={() => void change(tour, 'cancelled')} className="rounded-lg border px-3 py-2 text-red-700">Отменить</button>}
+            {(tour.status === 'draft' || tour.status === 'published') && <button type="button" disabled={busy} onClick={() => { setMeetingEdit(tour.id); setNewMeetingUrl(''); }} className="rounded-lg border px-3 py-2">Изменить ссылку</button>}
+          </div>
+          {meetingEdit === tour.id && <form className="mt-3 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void saveMeeting(tour.id); }}><input aria-label="Новая ссылка на встречу" type="url" required value={newMeetingUrl} onChange={e => setNewMeetingUrl(e.target.value)} className="min-w-0 flex-1 rounded-lg border px-3 py-2" placeholder="https://…" /><button disabled={busy} className="rounded-lg bg-indigo-700 px-3 py-2 text-white">Сохранить</button></form>}
+          {meeting?.id === tour.id && <a className="mt-3 inline-block text-sm text-indigo-700 underline" href={meeting.url} target="_blank" rel="noopener noreferrer">Открыть встречу</a>}
+          {participants?.id === tour.id && <div className="mt-3 border-t pt-3 text-sm"><h4 className="font-medium">Записавшиеся</h4>{participants.rows.length ? <ul className="mt-2 space-y-1">{participants.rows.map(p => <li key={p.user_id}>{p.username}</li>)}</ul> : <p className="mt-2 text-gray-500">Записей пока нет.</p>}</div>}
+        </article>)}</div>}
+      </section>
     </div>
-  );
+  </main>;
 };
-
 export default TourGuidePanel;

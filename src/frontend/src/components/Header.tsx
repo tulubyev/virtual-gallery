@@ -20,6 +20,7 @@ const publicNav: NavItem[] = [
   { title: 'Аукцион', path: '/auction' },
   { title: 'ArtWiki', path: '/artwiki', ai: true },
   { title: 'RAG', path: '/rag', ai: true },
+  { title: 'Экскурсии', path: '/tours' },
   { title: 'О нас', path: '/about' },
 ];
 
@@ -80,7 +81,8 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
     : publicNav;
   const isCurator = currentUser?.role === 'curator' || currentUser?.role === 'admin';
   const isStaff = isCurator || currentUser?.role === 'staff';
-  const withCards = isStaff ? [...baseLinks, { title: 'Карточки', path: '/cards' }] : baseLinks;
+  const withTours = baseLinks.some(item => item.path === '/tours') ? baseLinks : [...baseLinks, { title: 'Экскурсии', path: '/tours' }];
+  const withCards = isStaff ? [...withTours, { title: 'Карточки', path: '/cards' }] : withTours;
   const navLinks = biddingOn
     ? [...withCards, { title: 'Торги', path: '/torgi' }, ...(isCurator ? [{ title: 'Кабинет торгов', path: '/torgi/admin' }] : [])]
     : withCards;

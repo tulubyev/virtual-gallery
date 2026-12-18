@@ -29,11 +29,14 @@ const ArtworkHeader = styled.div`
   display: flex;
   gap: 2rem;
   margin-bottom: 2rem;
+  @media (max-width: 767px) { flex-direction: column; gap: 1rem; }
 `;
 
 const ArtworkImage = styled.div`
   flex: 1;
-  height: 400px;
+  height: min(400px, 55vh);
+  min-height: 220px;
+  min-width: 0;
   background-color: #f0f0f0;
   display: flex;
   align-items: center;
@@ -290,7 +293,7 @@ const ArtworkDetailPage: React.FC = () => {
                 <img 
                   src={similarArtwork.image_url || ''} 
                   alt={similarArtwork.title} 
-                  style={{ width: '100%', height: '150px', objectFit: 'cover', borderRadius: '4px' }} 
+                  style={{ width: '100%', height: '150px', objectFit: 'contain', borderRadius: '4px' }}
                 />
                 <div>
                   <h4>{similarArtwork.title}</h4>

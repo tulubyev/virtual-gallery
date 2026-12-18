@@ -1,7 +1,7 @@
 import React from 'react';
 
 export const Shell: React.FC<{ title: string; subtitle?: React.ReactNode; back?: React.ReactNode; children: React.ReactNode }> = ({ title, subtitle, back, children }) => (
-  <div className="min-h-screen bg-gray-50 text-gray-900 -m-4 md:-m-6">
+  <div className="min-h-screen bg-gray-50 text-gray-900">
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-16">
       {back && <div className="mb-4 text-sm">{back}</div>}
       <header className="mb-8">

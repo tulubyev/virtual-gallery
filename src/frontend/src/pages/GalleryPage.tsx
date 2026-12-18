@@ -180,7 +180,7 @@ const GalleryPage: React.FC = () => {
             <img 
               src={artwork.imageUrl} 
               alt={artwork.title} 
-              className="w-full h-48 object-cover"
+              className="w-full h-48 object-contain bg-gray-100"
             />
             <CardHeader>
               <CardTitle>{artwork.title}</CardTitle>

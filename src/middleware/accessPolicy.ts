@@ -36,6 +36,7 @@ const ADMIN = ['admin'] as const;
 const CURATORS = ['admin', 'curator'] as const;
 const STAFF = ['admin', 'curator', 'staff'] as const;
 const BIDDERS = ['admin', 'auction_participant'] as const;
+const GUIDES = ['admin', 'tour_guide'] as const;
 
 export const RULES: readonly Rule[] = [
   // ── служебные и вход ────────────────────────────────────────────────
@@ -71,6 +72,18 @@ export const RULES: readonly Rule[] = [
   { methods: ALL, path: /^\/archive(\/.*)?$/, access: CURATORS },
   { methods: GET, path: /^\/display-settings$/, access: 'public' },
   { methods: ALL, path: /^\/display-settings(\/.*)?$/, access: ADMIN },
+  { methods: GET, path: /^\/tours$/, access: 'public' },
+  { methods: GET, path: /^\/tours\/mine$/, access: GUIDES },
+  { methods: GET, path: /^\/tours\/my-registrations$/, access: 'auth' },
+  { methods: GET, path: /^\/tours\/\d+\/participants$/, access: GUIDES },
+  { methods: ['POST'], path: /^\/tours$/, access: GUIDES },
+  { methods: ['POST'], path: /^\/tours\/\d+\/status$/, access: GUIDES },
+  { methods: ['PATCH'], path: /^\/tours\/\d+\/meeting$/, access: GUIDES },
+  { methods: ['PATCH'], path: /^\/tours\/\d+\/state$/, access: GUIDES },
+  { methods: ['POST'], path: /^\/tours\/\d+\/register$/, access: 'auth' },
+  { methods: ['POST'], path: /^\/tours\/\d+\/unregister$/, access: 'auth' },
+  { methods: GET, path: /^\/tours\/\d+\/join$/, access: 'auth' },
+  { methods: GET, path: /^\/tours\/\d+\/state$/, access: 'auth' },
   { methods: GET, path: /^\/stats\/(dashboard|overview)$/, access: STAFF },
   { methods: ['POST'], path: /^\/watermark\/(apply|verify)$/, access: STAFF },
 
