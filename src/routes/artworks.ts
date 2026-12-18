@@ -146,7 +146,7 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.patch('/:id/status', async (req: Request, res: Response) => {
   try {
     const { status, curator_notes, rejection_reason } = req.body;
-    const validStatuses = ['pending', 'active', 'approved', 'rejected', 'published'];
+    const validStatuses = ['draft', 'pending', 'active', 'approved', 'rejected', 'published', 'archived'];
     if (!status || !validStatuses.includes(status)) {
       return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
     }
@@ -177,7 +177,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid artwork ID' });
     }
 
-    const { title, artist, style, period, technique, curator_notes, year, country, description, collection } = req.body;
+    const { title, artist, style, period, technique, medium, dimensions, curator_notes, year, country, description, collection } = req.body;
     const setClauses = ['updated_at = NOW()'];
     const params: any[] = [];
     let idx = 1;
@@ -187,6 +187,8 @@ router.patch('/:id', async (req: Request, res: Response) => {
     if (style !== undefined) { setClauses.push(`style = $${idx++}`); params.push(style); }
     if (period !== undefined) { setClauses.push(`epoch = $${idx++}`); params.push(period); }
     if (technique !== undefined) { setClauses.push(`technique = $${idx++}`); params.push(technique); }
+    if (medium !== undefined) { setClauses.push(`medium = $${idx++}`); params.push(medium); }
+    if (dimensions !== undefined) { setClauses.push(`dimensions = $${idx++}`); params.push(dimensions); }
     if (curator_notes !== undefined) { setClauses.push(`curator_notes = $${idx++}`); params.push(curator_notes); }
     if (year !== undefined) {
       const parsedYear = year ? parseInt(year) : null;

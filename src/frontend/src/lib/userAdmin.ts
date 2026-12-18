@@ -47,6 +47,8 @@ export const createUser = (input: { username: string; email: string; role: strin
   call<IssuedPassword>('', 'POST', { ...input, password: input.password?.trim() ? input.password : undefined });
 export const resetPassword = (id: number) => call<IssuedPassword>(`/${id}/reset-password`, 'POST', {});
 export const setRole = (id: number, role: string) => call<{ user: AdminUser }>(`/${id}/role`, 'PUT', { role });
+export const updateUser = (id: number, input: { username: string; email: string }) => call<{ user: AdminUser }>(`/${id}`, 'PUT', input);
+export const deleteUser = (id: number) => call<{ success: boolean }>(`/${id}`, 'DELETE');
 
 // ── Показ ──────────────────────────────────────────────────────────────────────────────────────
 

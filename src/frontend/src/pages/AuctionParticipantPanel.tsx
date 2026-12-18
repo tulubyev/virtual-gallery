@@ -35,6 +35,8 @@ type Tab = 'dashboard' | 'auctions' | 'bids' | 'watchlist' | 'transactions';
 const AuctionParticipantPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [transactionsError, setTransactionsError] = useState('');
 
   const [stats, setStats] = useState<{ activeBids: number; wonLots: number; totalAuctions: number; leadingSum: number | null }>({ activeBids: 0, wonLots: 0, totalAuctions: 0, leadingSum: null });
   const [upcomingAuctions, setUpcomingAuctions] = useState<any[]>([]);
@@ -63,6 +65,7 @@ const AuctionParticipantPanel: React.FC = () => {
   async function loadDashboard() {
     if (!userId) { setDashboardLoading(false); return; }
     setDashboardLoading(true);
+    setLoadError('');
     try {
       const [participantRes, activeRes, scheduledRes] = await Promise.all([
         fetchWithAuth(`/api/auctions/participant/${userId}`).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -70,6 +73,7 @@ const AuctionParticipantPanel: React.FC = () => {
         fetchWithAuth('/api/auctions?status=scheduled').then(r => r.ok ? r.json() : null).catch(() => null),
       ]);
 
+      if (!participantRes || !activeRes || !scheduledRes) setLoadError('Не удалось загрузить все данные. Показатели могут быть неполными.');
       if (participantRes) {
         const activeBids = participantRes.active_bids?.length ?? 0;
         const wonLots = participantRes.won_lots?.length ?? 0;
@@ -93,12 +97,14 @@ const AuctionParticipantPanel: React.FC = () => {
   }
 
   async function loadAuctions() {
-    setAuctionsLoading(true);
+    setAuctionsLoading(true); setLoadError('');
     try {
       const res = await fetchWithAuth('/api/auctions');
+      if (!res.ok) throw new Error('Не удалось загрузить аукционы');
       const data = await res.json();
       setAuctionsList(data.auctions || []);
     } catch {
+      setLoadError('Не удалось загрузить аукционы. Попробуйте позже.');
     } finally {
       setAuctionsLoading(false);
     }
@@ -106,26 +112,29 @@ const AuctionParticipantPanel: React.FC = () => {
 
   async function loadBids() {
     if (!userId) return;
-    setBidsLoading(true);
+    setBidsLoading(true); setLoadError('');
     try {
       const res = await fetchWithAuth(`/api/auctions/participant/${userId}`);
+      if (!res.ok) throw new Error('Не удалось загрузить ставки');
       const data = await res.json();
       setBidHistory(data.bid_history || data.active_bids || []);
     } catch {
+      setLoadError('Не удалось загрузить ставки. Попробуйте позже.');
     } finally {
       setBidsLoading(false);
     }
   }
 
   async function loadTransactions() {
-    setTransactionsLoading(true);
+    setTransactionsLoading(true); setTransactionsError('');
     try {
       const res = await fetchWithAuth('/api/auctions/transactions');
-      if (res.ok) {
-        const data = await res.json();
-        setTransactions(data.transactions || []);
-      }
+      if (!res.ok) throw new Error('Не удалось загрузить транзакции');
+      const data = await res.json();
+      if (!Array.isArray(data.transactions)) throw new Error('Неверный ответ сервера');
+      setTransactions(data.transactions);
     } catch {
+      setTransactionsError('Не удалось загрузить транзакции. Раздел может быть не подключён.');
     } finally {
       setTransactionsLoading(false);
     }
@@ -263,6 +272,7 @@ const AuctionParticipantPanel: React.FC = () => {
 
       {/* Main content */}
       <main className="flex-1 p-4 md:p-8 pt-20 md:pt-8 min-w-0">
+        {loadError && activeTab !== 'transactions' && activeTab !== 'watchlist' && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
 
         {/* ── Dashboard ─────────────────────────────────────────────── */}
         {activeTab === 'dashboard' && (
@@ -515,7 +525,7 @@ const AuctionParticipantPanel: React.FC = () => {
               </div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Список пуст</h3>
               <p className="text-gray-500 max-w-md mx-auto">
-                Вы пока не добавили лоты в список наблюдения. Перейдите в раздел аукционов, чтобы добавить интересующие лоты.
+                Список наблюдения пока не подключён к серверу.
               </p>
             </div>
           </div>
@@ -534,6 +544,8 @@ const AuctionParticipantPanel: React.FC = () => {
                   <Loader2 className="w-6 h-6 mx-auto animate-spin mb-2" />
                   <p className="text-sm">Загрузка транзакций...</p>
                 </div>
+              ) : transactionsError ? (
+                <p role="alert" className="p-6 text-sm text-red-700">{transactionsError}</p>
               ) : transactions.length === 0 ? (
                 <div className="text-center py-12 text-gray-400">
                   <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-3">
