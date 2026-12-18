@@ -38,7 +38,6 @@ import {
   Zap,
   PanelLeftClose,
   PanelLeftOpen,
-  BarChart3,
   BookOpen,
   Clock,
   Wand2,
@@ -185,7 +184,6 @@ const DEFAULT_ROOM: Omit<GalleryRoom, 'id' | 'name'> = {
 const NAV_ITEMS = [
   { tab: 'gallery',     label: 'Галерея',          icon: <Building2 className="h-5 w-5" /> },
   { tab: 'artworks',    label: 'Экспонаты',         icon: <LayoutList className="h-5 w-5" /> },
-  { tab: 'dashboard',   label: 'Дашборд',           icon: <BarChart3 className="h-5 w-5" /> },
   { tab: 'submissions', label: 'На рассмотрении',   icon: <Clock className="h-5 w-5" /> },
   { tab: 'collections', label: 'Коллекции',         icon: <BookOpen className="h-5 w-5" /> },
   { tab: 'analytics',   label: 'Аналитика',         icon: <TrendingUp className="h-5 w-5" /> },
