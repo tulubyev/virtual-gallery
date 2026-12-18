@@ -1,6 +1,28 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchWithAuth } from '../services/api';
 import { GalleryVerticalEnd, Search } from 'lucide-react';
+import { parseMarkdown, type Inline } from '../lib/legal';
+
+const InlineText: React.FC<{ items: Inline[] }> = ({ items }) => <>{items.map((item, index) => {
+  if (item.kind === 'bold') return <strong key={index}>{item.text}</strong>;
+  if (item.kind === 'em') return <em key={index}>{item.text}</em>;
+  return <React.Fragment key={index}>{item.text}</React.Fragment>;
+})}</>;
+
+const AnswerText: React.FC<{ text: string }> = ({ text }) => {
+  const blocks = parseMarkdown(text.replace(/^(\s*)[•●]\s+/gm, '$1- '));
+  return <div className="space-y-2 break-words text-sm leading-relaxed text-gray-700">
+    {blocks.map((block, index) => {
+      if (block.kind === 'heading') return <p key={index} className="font-semibold"><InlineText items={block.inlines} /></p>;
+      if (block.kind === 'paragraph' || block.kind === 'quote') return <p key={index} className={block.kind === 'quote' ? 'border-l-2 border-indigo-200 pl-3' : undefined}>{block.lines.map((line, i) => <React.Fragment key={i}>{i > 0 && <br />}<InlineText items={line} /></React.Fragment>)}</p>;
+      if (block.kind === 'list') {
+        const List = block.ordered ? 'ol' : 'ul';
+        return <List key={index} className={`${block.ordered ? 'list-decimal' : 'list-disc'} space-y-1 pl-5`}>{block.items.map((item, i) => <li key={i}><InlineText items={item} /></li>)}</List>;
+      }
+      return <div key={index} className="overflow-x-auto"><table className="text-left text-xs"><thead><tr>{block.header.map((cell, i) => <th key={i} className="border px-2 py-1"><InlineText items={cell} /></th>)}</tr></thead><tbody>{block.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border px-2 py-1"><InlineText items={cell} /></td>)}</tr>)}</tbody></table></div>;
+    })}
+  </div>;
+};
 
 interface Message {
   role: 'user' | 'assistant';
@@ -487,7 +509,7 @@ const ArtWikiPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16">
         {/* Page Header */}
         <div className="text-center mb-10">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">ArtWiki</h1>
+          <h1 className="sr-only">ArtWiki</h1>
           <p className="text-gray-600 max-w-2xl mx-auto text-lg">
             Ваш персональный гид в мире искусства. Задайте вопрос AI-ассистенту и получите ответ на основе обширной базы знаний.
           </p>
@@ -496,13 +518,6 @@ const ArtWikiPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start mb-12">
         {/* AI Chat */}
         <div className="min-w-0">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-              <span className="text-xl">🤖</span>
-            </div>
-            <h2 className="text-2xl font-semibold text-gray-900">AI Ассистент</h2>
-          </div>
-
           <div className="bg-white/95 rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
             {/* Chat Header */}
             <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4">
@@ -581,7 +596,7 @@ const ArtWikiPage: React.FC = () => {
                       ? 'bg-white rounded-tl-none'
                       : 'bg-indigo-600 text-white rounded-tr-none'
                   }`}>
-                    <p className={`text-sm ${msg.role === 'user' ? 'text-white' : 'text-gray-700'}`}>{msg.text}</p>
+                    {msg.role === 'assistant' ? <AnswerText text={msg.text} /> : <p className="whitespace-pre-wrap break-words text-sm text-white">{msg.text}</p>}
                     <p className={`text-xs mt-2 ${msg.role === 'user' ? 'text-white/60' : 'text-gray-400'}`}>{msg.time}</p>
                   </div>
                 </div>
@@ -714,11 +729,7 @@ const ArtWikiPage: React.FC = () => {
         {/* ── Virtual Galleries ── */}
         <div className="mt-14">
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 bg-indigo-100 text-indigo-700 px-4 py-2 rounded-full text-sm font-medium mb-3">
-              <span>🏛</span>
-              Виртуальные галереи
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте коллекции</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте виртуальные музеи мира</h2>
             <p className="text-gray-600 max-w-xl mx-auto text-sm">
               Откройте онлайн-коллекции музеев мира, нажав на карточку.
             </p>
@@ -736,6 +747,7 @@ const ArtWikiPage: React.FC = () => {
             />
           </div>
 
+          <div className="max-h-[36rem] overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-gray-50 p-3 sm:p-4" role="region" aria-label="Виртуальные музеи мира" tabIndex={0}>
           {filteredGalleries.length === 0 ? (
             <div className="text-center py-12">
               <GalleryVerticalEnd className="h-8 w-8 text-indigo-400 mx-auto mb-4" />
@@ -761,6 +773,7 @@ const ArtWikiPage: React.FC = () => {
               })}
             </div>
           )}
+          </div>
         </div>
 
       </div>
