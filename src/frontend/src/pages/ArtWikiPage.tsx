@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchWithAuth } from '../services/api';
 import { GalleryVerticalEnd, Search } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { normalizeConfig, type RoomSpec } from '../lib/gallery/roomSpec';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -393,21 +391,12 @@ const ArtWikiPage: React.FC = () => {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [gallerySearch, setGallerySearch] = useState('');
-  const [rooms, setRooms] = useState<RoomSpec[] | null>(null);
-  const [roomsError, setRoomsError] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/gallery/config')
-      .then(async response => { if (!response.ok) throw new Error('load'); return response.json(); })
-      .then(data => { if (active) setRooms(normalizeConfig(data).config.rooms); })
-      .catch(() => { if (active) setRoomsError(true); });
-    return () => { active = false; };
-  }, []);
-
-  const filteredGalleries = useMemo(() =>
-    (rooms ?? []).filter(room => room.name.toLowerCase().includes(gallerySearch.toLowerCase())),
-  [gallerySearch, rooms]);
+  const filteredGalleries = useMemo(() => {
+    const query = gallerySearch.trim().toLowerCase();
+    return MUSEUMS.filter(museum =>
+      [museum.name, museum.city, museum.description, museum.domain].some(value => value.toLowerCase().includes(query)),
+    );
+  }, [gallerySearch]);
 
   useEffect(() => {
     checkAiStatus();
@@ -735,7 +724,7 @@ const ArtWikiPage: React.FC = () => {
             </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте коллекции</h2>
             <p className="text-gray-600 max-w-xl mx-auto text-sm">
-              Залы виртуальной галереи. Нажмите на карточку, чтобы открыть выбранный зал.
+              Откройте онлайн-коллекции музеев мира, нажав на карточку.
             </p>
           </div>
 
@@ -746,38 +735,34 @@ const ArtWikiPage: React.FC = () => {
               type="text"
               value={gallerySearch}
               onChange={e => setGallerySearch(e.target.value)}
-              placeholder="Поиск залов по названию..."
+              placeholder="Поиск музеев и коллекций..."
               className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-transparent"
             />
           </div>
 
-          {/* Real rooms from the active gallery configuration. */}
-          {roomsError ? (
-            <p role="alert" className="text-center text-sm text-red-700">Не удалось загрузить залы галереи.</p>
-          ) : rooms === null ? (
-            <p className="text-center text-sm text-gray-500">Загрузка залов…</p>
-          ) : filteredGalleries.length === 0 ? (
+          {filteredGalleries.length === 0 ? (
             <div className="text-center py-12">
               <GalleryVerticalEnd className="h-8 w-8 text-indigo-400 mx-auto mb-4" />
-              <p className="text-gray-500 text-sm">Залы не найдены. Попробуйте другой запрос.</p>
+              <p className="text-gray-500 text-sm">Коллекции не найдены. Попробуйте другой запрос.</p>
               {gallerySearch && <button type="button" onClick={() => setGallerySearch('')} className="mt-3 text-xs text-indigo-600 underline">Сбросить поиск</button>}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredGalleries.map(room => (
-                <Link
-                  key={room.id}
-                  to={`/galleries?room=${encodeURIComponent(room.id)}`}
-                  aria-label={`Открыть зал «${room.name}»`}
-                  className="block bg-white rounded-xl p-5 border border-gray-200 text-left hover:border-indigo-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-shadow"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="w-11 h-11 bg-indigo-100 rounded-xl flex items-center justify-center shrink-0" aria-hidden="true">🏛</span>
-                    <span className="min-w-0"><span className="block font-semibold text-gray-900">{room.name}</span>
-                    <span className="block mt-1 text-xs text-gray-500">Произведений в зале: {Object.values(room.artworkAssignments).filter(Boolean).length}</span></span>
-                  </div>
-                </Link>
-              ))}
+              {filteredGalleries.map(museum => {
+                const c = colorClasses[museum.color] ?? colorClasses.purple;
+                return (
+                  <a key={museum.name} href={museum.url} target="_blank" rel="noopener noreferrer"
+                    aria-label={`${museum.name} — открыть коллекцию в новой вкладке`}
+                    className={`group block bg-white rounded-xl p-5 border border-gray-200 ${c.border} hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-shadow`}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className={`w-11 h-11 ${c.bg} rounded-xl flex items-center justify-center shrink-0`} aria-hidden="true">{museum.icon}</span>
+                      <span className="min-w-0"><span className="block font-semibold text-gray-900">{museum.name}</span>
+                        <span className="block mt-1 text-xs text-gray-500">{museum.city}</span></span>
+                    </div>
+                    <p className="text-sm text-gray-600 leading-relaxed">{museum.description}</p>
+                  </a>
+                );
+              })}
             </div>
           )}
         </div>
