@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { fetchWithAuth } from '../services/api';
 import {
   Gavel, Image, Users, Hand, ChevronDown, ChevronUp,
-  Loader2, Inbox, Crown, Trophy, UserCheck, LayoutDashboard,
+  Loader2, Crown, Trophy,
   X,
 } from 'lucide-react';
 
@@ -287,13 +287,7 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
                 <p>Загрузка аукционов...</p>
               </div>
             ) : auctions.length === 0 ? (
-              <div className="text-center py-10 bg-white rounded-xl border border-gray-200">
-                <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-3">
-                  <Inbox className="w-6 h-6 text-gray-400" />
-                </div>
-                <p className="text-gray-500 text-lg">Нет аукционов</p>
-                <p className="text-gray-400 text-sm mt-1">В данной категории пока нет аукционов</p>
-              </div>
+              <p className="text-sm text-gray-500">В этой категории пока нет аукционов.</p>
             ) : (
               auctions.map(a => {
                 const info = getStatusInfo(a);
@@ -432,25 +426,6 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
                 );
               })
             )}
-          </div>
-        </div>
-      </section>
-
-      {/* ── CTA ──────────────────────────────────────────────────────── */}
-      <section className="pb-8 sm:pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-white border border-gray-200">
-            <div className="w-10 h-10 shrink-0 bg-amber-100 text-amber-700 rounded-lg flex items-center justify-center">
-              <UserCheck className="w-5 h-5" />
-            </div>
-            <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold text-gray-900">Кабинет участника</h2>
-            <p className="text-sm text-gray-600 mt-1">Ваши ставки, выигранные лоты и история участия.</p></div>
-            <Link
-              to="/auction-participant"
-              className="inline-flex min-h-10 items-center justify-center gap-2 border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-            >
-              <LayoutDashboard className="w-5 h-5" />Перейти в кабинет
-            </Link>
           </div>
         </div>
       </section>

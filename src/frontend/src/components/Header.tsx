@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, User as UserIcon } from 'lucide-react';
 import { User } from '@/types';
-import { loadBiddingEnabled } from '@/lib/bidding';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -20,7 +19,6 @@ const publicNav: NavItem[] = [
   { title: 'ArtWiki', path: '/artwiki' },
   { title: 'RAG', path: '/rag' },
   { title: 'Экскурсии', path: '/tours' },
-  { title: 'О нас', path: '/about' },
 ];
 
 const roleNav: Record<string, NavItem[]> = {
@@ -71,10 +69,6 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
 
   const isActive = (path: string) => location.pathname === path;
 
-  // Пункт «Торги» появляется, только когда торговый движок включён на сервере
-  const [biddingOn, setBiddingOn] = useState(false);
-  useEffect(() => { let alive = true; loadBiddingEnabled().then(on => { if (alive) setBiddingOn(on); }); return () => { alive = false; }; }, []);
-
   const baseLinks = currentUser
     ? roleNav[currentUser.role] ?? publicNav
     : publicNav;
@@ -82,9 +76,7 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
   const isStaff = isCurator || currentUser?.role === 'staff';
   const withTours = baseLinks.some(item => item.path === '/tours') ? baseLinks : [...baseLinks, { title: 'Экскурсии', path: '/tours' }];
   const withCards = isStaff ? [...withTours, { title: 'Карточки', path: '/cards' }] : withTours;
-  const navLinks = biddingOn
-    ? [...withCards, { title: 'Торги', path: '/torgi' }, ...(isCurator ? [{ title: 'Кабинет торгов', path: '/torgi/admin' }] : [])]
-    : withCards;
+  const navLinks = withCards;
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
