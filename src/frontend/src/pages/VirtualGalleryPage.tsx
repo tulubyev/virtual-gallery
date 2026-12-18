@@ -165,7 +165,10 @@ const VirtualGalleryPage: React.FC = () => {
       const { config: data } = normalizeConfig(await res.json());
       setConfig(data);
       setConfigError(null);
-      setSelectedRoomId(prev => prev ?? data.currentRoom ?? data.rooms[0]?.id ?? null);
+      const requestedRoom = new URLSearchParams(window.location.search).get('room');
+      const validRequestedRoom = requestedRoom && data.rooms.some(room => room.id === requestedRoom)
+        ? requestedRoom : null;
+      setSelectedRoomId(prev => prev ?? validRequestedRoom ?? data.currentRoom ?? data.rooms[0]?.id ?? null);
       setConfigLoading(false);
     } catch (err) {
       if (attemptsLeft > 1) {

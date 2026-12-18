@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchWithAuth } from '../services/api';
-import { MapPin, Clock, Users, Star, Eye, GalleryVerticalEnd, Search } from 'lucide-react';
+import { GalleryVerticalEnd, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { normalizeConfig, type RoomSpec } from '../lib/gallery/roomSpec';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -332,78 +334,6 @@ function getDemoAnswer(question: string): string {
   return 'В демо-режиме AI-сервис недоступен. Попробуйте спросить об одной из следующих тем — на них доступны заготовленные ответы:\n• Стили и движения: импрессионизм, барокко, кубизм, сюрреализм, абстракционизм, романтизм, экспрессионизм, реализм, поп-арт\n• Архитектура: готика, барочная архитектура, модернизм (Баухаус, Ле Корбюзье)\n• Декоративное искусство: ар нуво, ар деко, керамика, гобелен, ювелирное искусство\n• Художники: Ван Гог, Моне, Пикассо, Дали, Рембрандт, Леонардо да Винчи, Микеланджело\n• Техники живописи: масло, акварель, темпера, фреска, акрил\n• Другое: эпохи в истории искусства, Возрождение, скульптура, фотография';
 }
 
-interface Gallery {
-  id: string;
-  name: string;
-  description: string;
-  location: string;
-  openingHours: string;
-  visitorCount: number;
-  tags: string[];
-  featured: boolean;
-  rating: number;
-  artworksCount: number;
-  color: string;
-  icon: string;
-}
-
-const GALLERIES: Gallery[] = [
-  {
-    id: '1', icon: '🎨', color: 'purple',
-    name: 'Галерея современного искусства',
-    description: 'Коллекция современных произведений от ведущих художников 21 века.',
-    location: 'Центральный район, ул. Искусств, 15',
-    openingHours: 'Ежедневно 10:00–20:00',
-    visitorCount: 12500, tags: ['современное', 'экспериментальное', 'цифровое'], featured: true,
-    rating: 4.8, artworksCount: 1240,
-  },
-  {
-    id: '2', icon: '🏛', color: 'indigo',
-    name: 'Классическая галерея',
-    description: 'Шедевры живописи и скульптуры от мастеров прошлых эпох.',
-    location: 'Исторический квартал, пр. Культуры, 42',
-    openingHours: 'Пн–Пт 9:00–18:00, Сб–Вс 10:00–17:00',
-    visitorCount: 8700, tags: ['классическое', 'живопись', 'скульптура'], featured: true,
-    rating: 4.7, artworksCount: 850,
-  },
-  {
-    id: '3', icon: '💻', color: 'sky',
-    name: 'Галерея цифрового искусства',
-    description: 'Инновационные работы, созданные с использованием цифровых технологий.',
-    location: 'Технопарк, здание 5, эт. 3',
-    openingHours: 'Круглосуточно',
-    visitorCount: 5400, tags: ['цифровое', 'интерактивное', 'VR'], featured: false,
-    rating: 4.6, artworksCount: 420,
-  },
-  {
-    id: '4', icon: '🧵', color: 'orange',
-    name: 'Галерея народного искусства',
-    description: 'Традиционные ремесла и народные промыслы со всего мира.',
-    location: 'Этноквартал, ул. Ремесел, 7',
-    openingHours: 'Пн–Вс 11:00–19:00',
-    visitorCount: 3200, tags: ['народное', 'ремесла', 'традиции'], featured: false,
-    rating: 4.5, artworksCount: 680,
-  },
-  {
-    id: '5', icon: '🌸', color: 'emerald',
-    name: 'Музей импрессионизма',
-    description: 'Коллекция работ импрессионистов 19-го века.',
-    location: 'Парк культуры, ул. Художников, 25',
-    openingHours: 'Вт–Вс 10:00–18:00',
-    visitorCount: 7200, tags: ['импрессионизм', '19 век', 'Франция'], featured: true,
-    rating: 4.9, artworksCount: 320,
-  },
-  {
-    id: '6', icon: '📡', color: 'blue',
-    name: 'Современные инсталляции',
-    description: 'Интерактивные и мультимедийные инсталляции современных художников.',
-    location: 'Арт-квартал, ул. Инноваций, 8',
-    openingHours: 'Пн–Сб 12:00–21:00',
-    visitorCount: 4100, tags: ['инсталляция', 'интерактив', 'цифровое'], featured: false,
-    rating: 4.4, artworksCount: 150,
-  },
-];
-
 const colorClasses: Record<string, { bg: string; text: string; border: string; hover: string }> = {
   purple: { bg: 'bg-purple-100', text: 'text-purple-600', border: 'hover:border-purple-200', hover: 'group-hover:bg-purple-200' },
   amber:  { bg: 'bg-amber-100',  text: 'text-amber-600',  border: 'hover:border-amber-200',  hover: 'group-hover:bg-amber-200'  },
@@ -463,14 +393,21 @@ const ArtWikiPage: React.FC = () => {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [gallerySearch, setGallerySearch] = useState('');
+  const [rooms, setRooms] = useState<RoomSpec[] | null>(null);
+  const [roomsError, setRoomsError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/gallery/config')
+      .then(async response => { if (!response.ok) throw new Error('load'); return response.json(); })
+      .then(data => { if (active) setRooms(normalizeConfig(data).config.rooms); })
+      .catch(() => { if (active) setRoomsError(true); });
+    return () => { active = false; };
+  }, []);
 
   const filteredGalleries = useMemo(() =>
-    GALLERIES.filter(g =>
-      g.name.toLowerCase().includes(gallerySearch.toLowerCase()) ||
-      g.description.toLowerCase().includes(gallerySearch.toLowerCase()) ||
-      g.tags.some(t => t.toLowerCase().includes(gallerySearch.toLowerCase()))
-    ),
-  [gallerySearch]);
+    (rooms ?? []).filter(room => room.name.toLowerCase().includes(gallerySearch.toLowerCase())),
+  [gallerySearch, rooms]);
 
   useEffect(() => {
     checkAiStatus();
@@ -798,8 +735,7 @@ const ArtWikiPage: React.FC = () => {
             </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте коллекции</h2>
             <p className="text-gray-600 max-w-xl mx-auto text-sm">
-              Immersive 3D-пространства с произведениями искусства со всего мира.
-              Нажмите на карточку, чтобы посетить галерею.
+              Залы виртуальной галереи. Нажмите на карточку, чтобы открыть выбранный зал.
             </p>
           </div>
 
@@ -810,92 +746,38 @@ const ArtWikiPage: React.FC = () => {
               type="text"
               value={gallerySearch}
               onChange={e => setGallerySearch(e.target.value)}
-              placeholder="Поиск галерей по названию или тегу..."
+              placeholder="Поиск залов по названию..."
               className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-transparent"
             />
           </div>
 
-          {/* Gallery cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredGalleries.map(gallery => {
-              const c = colorClasses[gallery.color] ?? colorClasses.purple;
-              return (
-                <div
-                  key={gallery.id}
-                  className={`bg-white/95 rounded-xl p-5 border border-gray-100 ${c.border} hover:shadow-lg transition-all group text-left relative`}
-                >
-                  {gallery.featured && (
-                    <span className="absolute top-3 right-3 bg-amber-100 text-amber-700 text-xs font-medium px-2 py-0.5 rounded-full">
-                      Рекомендуем
-                    </span>
-                  )}
-
-                  {/* Header */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className={`w-11 h-11 ${c.bg} rounded-xl flex items-center justify-center ${c.hover} transition-colors flex-shrink-0`}>
-                      <span className="text-xl">{gallery.icon}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-semibold text-gray-900 text-sm leading-tight">{gallery.name}</h4>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="text-xs text-gray-500">{gallery.rating.toFixed(1)}</span>
-                        <span className="text-gray-300 text-xs">·</span>
-                        <span className="text-xs text-gray-400">{gallery.artworksCount} экспонатов</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <p className="text-sm text-gray-600 mb-3 leading-relaxed">{gallery.description}</p>
-
-                  {/* Meta */}
-                  <div className="space-y-1.5 mb-3">
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span className="truncate">{gallery.location}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <Clock className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span>{gallery.openingHours}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <Users className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span>{gallery.visitorCount.toLocaleString()} посетителей</span>
-                    </div>
-                  </div>
-
-                  {/* Tags */}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {gallery.tags.map(tag => (
-                      <span key={tag} className={`text-xs px-2 py-0.5 rounded-full ${c.bg} ${c.text} font-medium`}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Button */}
-                  <button className={`w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-medium transition-all ${c.bg} ${c.text} hover:opacity-80`}>
-                    <Eye className="h-4 w-4" />
-                    Посетить галерею
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {filteredGalleries.length === 0 && (
+          {/* Real rooms from the active gallery configuration. */}
+          {roomsError ? (
+            <p role="alert" className="text-center text-sm text-red-700">Не удалось загрузить залы галереи.</p>
+          ) : rooms === null ? (
+            <p className="text-center text-sm text-gray-500">Загрузка залов…</p>
+          ) : filteredGalleries.length === 0 ? (
             <div className="text-center py-12">
-              <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <GalleryVerticalEnd className="h-8 w-8 text-indigo-500" />
-              </div>
-              <p className="text-gray-500 text-sm">Галереи не найдены. Попробуйте другой запрос.</p>
-              <button
-                onClick={() => setGallerySearch('')}
-                className="mt-3 text-xs text-indigo-600 hover:text-indigo-700 underline"
-              >
-                Сбросить поиск
-              </button>
+              <GalleryVerticalEnd className="h-8 w-8 text-indigo-400 mx-auto mb-4" />
+              <p className="text-gray-500 text-sm">Залы не найдены. Попробуйте другой запрос.</p>
+              {gallerySearch && <button type="button" onClick={() => setGallerySearch('')} className="mt-3 text-xs text-indigo-600 underline">Сбросить поиск</button>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredGalleries.map(room => (
+                <Link
+                  key={room.id}
+                  to={`/galleries?room=${encodeURIComponent(room.id)}`}
+                  aria-label={`Открыть зал «${room.name}»`}
+                  className="block bg-white rounded-xl p-5 border border-gray-200 text-left hover:border-indigo-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-shadow"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="w-11 h-11 bg-indigo-100 rounded-xl flex items-center justify-center shrink-0" aria-hidden="true">🏛</span>
+                    <span className="min-w-0"><span className="block font-semibold text-gray-900">{room.name}</span>
+                    <span className="block mt-1 text-xs text-gray-500">Произведений в зале: {Object.values(room.artworkAssignments).filter(Boolean).length}</span></span>
+                  </div>
+                </Link>
+              ))}
             </div>
           )}
         </div>
