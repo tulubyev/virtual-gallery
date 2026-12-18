@@ -273,7 +273,7 @@ const App: React.FC = () => {
         <Header currentUser={currentUser} onLogout={logout} />
 
         <div className="flex flex-1">
-          <main className="flex-1">
+          <main className="min-w-0 flex-1">
             <ErrorBoundary>
             <Suspense fallback={<PageLoader />}>
               <Routes>
