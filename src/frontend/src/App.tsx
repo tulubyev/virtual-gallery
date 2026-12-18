@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { tryRefreshToken } from './services/api';
+import { verifyAdminAccess } from './lib/adminAccess';
 
 // Страницы — динамический импорт для code splitting
 const HomePage = lazy(() => import('./pages/HomePage'));
@@ -86,6 +87,18 @@ const PageLoader: React.FC = () => (
     <div className="text-muted-foreground text-sm animate-pulse">Loading…</div>
   </div>
 );
+
+/** Не доверяем роли в localStorage: перед показом проверяем её на сервере. */
+const AdminOnly: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<'loading' | 'allowed' | 'denied'>('loading');
+  useEffect(() => {
+    let active = true;
+    verifyAdminAccess().then(allowed => { if (active) setState(allowed ? 'allowed' : 'denied'); });
+    return () => { active = false; };
+  }, []);
+  if (state === 'loading') return <PageLoader />;
+  return state === 'allowed' ? <>{children}</> : <Navigate to="/login" replace />;
+};
 
 /** Пока не сменён временный пароль, всё, кроме страницы смены пароля, недоступно. */
 const RequirePasswordChange: React.FC<{ active: boolean }> = ({ active }) => {
@@ -275,7 +288,7 @@ const App: React.FC = () => {
                 <Route path="/artwiki" element={<ArtWikiPage />} />
                 <Route path="/rag" element={<RAGPage />} />
                 <Route path="/about" element={<AboutPage />} />
-                <Route path="/new-features" element={<NewFeaturesPage />} />
+                <Route path="/new-features" element={<AdminOnly><NewFeaturesPage /></AdminOnly>} />
 
                 {/* Галерея — 3D виртуальный план (восстановлен) */}
                 <Route path="/galleries" element={<VirtualGalleryPage />} />

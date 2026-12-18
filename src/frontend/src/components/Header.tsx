@@ -21,7 +21,6 @@ const publicNav: NavItem[] = [
   { title: 'ArtWiki', path: '/artwiki', ai: true },
   { title: 'RAG', path: '/rag', ai: true },
   { title: 'О нас', path: '/about' },
-  { title: '🧪 Новые функции', path: '/new-features' },
 ];
 
 const roleNav: Record<string, NavItem[]> = {
@@ -30,6 +29,7 @@ const roleNav: Record<string, NavItem[]> = {
     { title: 'Аукцион', path: '/auction' },
     { title: 'ArtWiki', path: '/artwiki', ai: true },
     { title: 'RAG', path: '/rag', ai: true },
+    { title: '🧪 Новые функции', path: '/new-features' },
   ],
   curator: [
     { title: 'Галерея', path: '/galleries' },
