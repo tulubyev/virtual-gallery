@@ -167,7 +167,10 @@ class QdrantService:
         """Check if collection exists"""
         try:
             collections = self.client.get_collections()
-            return collection_name in [col.name for col in collections.collections]
+            if collection_name in [col.name for col in collections.collections]:
+                return True
+            aliases = self.client.get_aliases()
+            return collection_name in [alias.alias_name for alias in aliases.aliases]
         except Exception as e:
             logger.error(f"Failed to check collection existence: {e}")
             return False
