@@ -47,11 +47,16 @@ const ArtAssistant: React.FC = () => {
       const res = await fetchWithAuth('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg }),
+        body: JSON.stringify({
+          message: msg,
+          history: messages.slice(1).slice(-20).map(item => ({
+            role: item.isUser ? 'user' : 'assistant', content: item.text.slice(0, 4000),
+          })),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error('Сервис помощника не ответил');
-      const reply = data.message || data.response;
+      const reply = data.reply || data.message || data.response;
       if (typeof reply !== 'string' || !reply.trim()) throw new Error('Пустой ответ');
       setMessages(prev => [...prev, { text: reply, isUser: false, time: nowTime() }]);
     } catch {
@@ -133,6 +138,7 @@ const ArtAssistant: React.FC = () => {
               <div className="flex gap-2">
                 <input
                   type="text"
+                  maxLength={4000}
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && sendMessage()}

@@ -58,6 +58,20 @@ async function proxyToAiService(
   }
 }
 
+router.post('/chat', async (req: Request, res: Response) => {
+  const { message, history } = req.body || {};
+  if (typeof message !== 'string' || !message.trim() || message.length > 4000) {
+    return res.status(400).json({ error: 'Сообщение должно содержать от 1 до 4000 символов.' });
+  }
+  if (history !== undefined && (!Array.isArray(history) || history.length > 20 || history.some(
+    (turn: any) => !turn || !['user', 'assistant'].includes(turn.role) ||
+      typeof turn.content !== 'string' || turn.content.length > 4000
+   ))) return res.status(400).json({ error: 'Недопустимая история диалога.' });
+  return proxyToAiService('/api/v1/chat', 'POST', {
+    message: message.trim(), history: history ?? [],
+  }, res, { timeoutMs: 120000 });
+});
+
 router.post('/analyze-image', async (req: Request, res: Response) => {
   const { imageUrl, artworkId, userId } = req.body;
   await proxyToAiService('/api/v1/images/analyze', 'POST', {
