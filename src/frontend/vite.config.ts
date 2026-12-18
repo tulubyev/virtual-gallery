@@ -11,7 +11,7 @@ export default defineConfig({
       configureServer(server) {
         const spaRoutes = ['admin', 'curator', 'auction', 'gallery-3d', 'artwiki', 'rag',
           'staff', 'user', 'auction-participant', 'about', 'galleries', 'galleries-list', 'tours', 'tour-guide',
-          'artworks', 'collections', 'login', 'register', 'torgi', 'cards', 'rooms', 'legal', 'vr-gallery', 'virtual-gallery', 'new-features'];
+          'artworks', 'collections', 'partners', 'login', 'register', 'torgi', 'cards', 'rooms', 'legal', 'vr-gallery', 'virtual-gallery', 'new-features'];
         server.middlewares.use((req, _res, next) => {
           const clean = (req.url ?? '/').split('?')[0].replace(/\/$/, '');
           if (clean === '' || spaRoutes.some(r => clean === `/${r}` || clean === `/${r}.html` || clean.startsWith(`/${r}/`))) {

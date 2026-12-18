@@ -91,6 +91,7 @@ const AboutPage: React.FC = () => {
             Virtual Gallery — современная платформа для управления виртуальными
             художественными галереями с AI-возможностями и поддержкой VR.
           </p>
+          <Link to="/partners" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10">Музеям и коллекционерам <ArrowRight className="h-4 w-4" /></Link>
         </div>
       </section>
 

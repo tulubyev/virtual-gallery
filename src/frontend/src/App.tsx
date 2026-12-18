@@ -29,6 +29,7 @@ const CollectionsPage = lazy(() => import('./pages/CollectionsPage'));
 const ArtWikiPage = lazy(() => import('./pages/ArtWikiPage'));
 const RAGPage = lazy(() => import('./pages/RAGPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const PartnersPage = lazy(() => import('./pages/PartnersPage'));
 const NewFeaturesPage = lazy(() => import('./pages/NewFeaturesPage'));
 const AuctionPage = lazy(() => import('./pages/AuctionPage'));
 const TorgiListPage = lazy(() => import('./pages/TorgiListPage'));
@@ -288,6 +289,7 @@ const App: React.FC = () => {
                 <Route path="/artwiki" element={<ArtWikiPage />} />
                 <Route path="/rag" element={<RAGPage />} />
                 <Route path="/about" element={<AboutPage />} />
+                <Route path="/partners" element={<PartnersPage />} />
                 <Route path="/new-features" element={<AdminOnly><NewFeaturesPage /></AdminOnly>} />
 
                 {/* Галерея — 3D виртуальный план (восстановлен) */}
