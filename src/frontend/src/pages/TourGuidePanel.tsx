@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createTour, formatTourDate, joinTour, listMyTours, participantsForTour, setMeetingLink, setTourStatus, type GuidedTour } from '../lib/guidedTours';
+import { createTour, formatTourDate, joinTour, listMyTours, participantsForTour, setMeetingLink, setTourDetails, setTourStatus, type GuidedTour } from '../lib/guidedTours';
 
 type Participant = { user_id: number; username: string; created_at: string };
 const input = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900';
@@ -9,6 +9,11 @@ const TourGuidePanel: React.FC = () => {
   const [tours, setTours] = useState<GuidedTour[] | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [museum, setMuseum] = useState('');
+  const [route, setRoute] = useState('');
+  const [artworks, setArtworks] = useState('');
+  const [editingDetails, setEditingDetails] = useState<string | number | null>(null);
+  const [detailForm, setDetailForm] = useState({ museum_name: '', route_description: '', artwork_highlights: '' });
   const [date, setDate] = useState('');
   const [duration, setDuration] = useState('60');
   const [capacity, setCapacity] = useState('20');
@@ -25,10 +30,15 @@ const TourGuidePanel: React.FC = () => {
   async function create(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
-      await createTour({ title, description, starts_at: new Date(date).toISOString(), duration_minutes: Number(duration), capacity: Number(capacity), meeting_url: meetingUrl || null });
-      setTitle(''); setDescription(''); setDate(''); setMeetingUrl('');
+      await createTour({ title, description, museum_name: museum, route_description: route, artwork_highlights: artworks, starts_at: new Date(date).toISOString(), duration_minutes: Number(duration), capacity: Number(capacity), meeting_url: meetingUrl || null });
+      setTitle(''); setDescription(''); setMuseum(''); setRoute(''); setArtworks(''); setDate(''); setMeetingUrl('');
       setMessage('Черновик сохранён. Проверьте его и опубликуйте.'); await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function saveDetails(id: string | number) {
+    setBusy(true); setError(''); setMessage('');
+    try { await setTourDetails(id, detailForm); setEditingDetails(null); await load(); setMessage('Описание экскурсии сохранено.'); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function change(tour: GuidedTour, status: string) {
     if (status === 'cancelled' && !window.confirm(`Отменить экскурсию «${tour.title}»?`)) return;
@@ -60,6 +70,9 @@ const TourGuidePanel: React.FC = () => {
         <h2 className="text-xl font-semibold">Новая экскурсия</h2>
         <label className="block text-sm">Название<input className={input} required maxLength={180} value={title} onChange={e => setTitle(e.target.value)} /></label>
         <label className="block text-sm">Описание<textarea className={input} rows={3} maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label className="block text-sm">Музей или коллекция<input className={input} maxLength={200} value={museum} onChange={e => setMuseum(e.target.value)} /></label>
+        <label className="block text-sm">Маршрут<textarea className={input} rows={2} maxLength={3000} value={route} onChange={e => setRoute(e.target.value)} placeholder="Какие залы и темы входят в экскурсию" /></label>
+        <label className="block text-sm">Произведения<textarea className={input} rows={2} maxLength={3000} value={artworks} onChange={e => setArtworks(e.target.value)} placeholder="Какие произведения увидят участники" /></label>
         <label className="block text-sm">Дата и время<input className={input} type="datetime-local" required value={date} onChange={e => setDate(e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-3"><label className="text-sm">Длительность, мин<input className={input} type="number" min="10" max="480" required value={duration} onChange={e => setDuration(e.target.value)} /></label><label className="text-sm">Число мест<input className={input} type="number" min="1" max="500" required value={capacity} onChange={e => setCapacity(e.target.value)} /></label></div>
         <label className="block text-sm">Ссылка на голосовую связь (HTTPS)<input className={input} type="url" placeholder="https://…" value={meetingUrl} onChange={e => setMeetingUrl(e.target.value)} /><span className="mt-1 block text-xs text-gray-500">Используйте аудиовстречу без видео. Ссылку получат только записавшиеся участники.</span></label>
@@ -73,8 +86,15 @@ const TourGuidePanel: React.FC = () => {
             {tour.status === 'draft' && <button type="button" disabled={busy} onClick={() => void change(tour, 'published')} className="rounded-lg bg-indigo-700 px-3 py-2 text-white disabled:opacity-50">Опубликовать</button>}
             {tour.status === 'published' && <><Link to={`/galleries?tour=${encodeURIComponent(tour.id)}`} className="rounded-lg bg-indigo-700 px-3 py-2 text-white">Вести экскурсию</Link><button type="button" disabled={busy} onClick={() => void showMeeting(tour.id)} className="rounded-lg border px-3 py-2">Голосовая связь</button><button type="button" disabled={busy} onClick={() => void showParticipants(tour.id)} className="rounded-lg border px-3 py-2">Участники</button><button type="button" disabled={busy} onClick={() => void change(tour, 'completed')} className="rounded-lg border px-3 py-2">Завершить</button></>}
             {(tour.status === 'draft' || tour.status === 'published') && <button type="button" disabled={busy} onClick={() => void change(tour, 'cancelled')} className="rounded-lg border px-3 py-2 text-red-700">Отменить</button>}
+            {(tour.status === 'draft' || tour.status === 'published') && <button type="button" disabled={busy} onClick={() => { setEditingDetails(tour.id); setDetailForm({ museum_name: tour.museum_name || '', route_description: tour.route_description || '', artwork_highlights: tour.artwork_highlights || '' }); }} className="rounded-lg border px-3 py-2">Описание маршрута</button>}
             {(tour.status === 'draft' || tour.status === 'published') && <button type="button" disabled={busy} onClick={() => { setMeetingEdit(tour.id); setNewMeetingUrl(''); }} className="rounded-lg border px-3 py-2">Изменить ссылку</button>}
           </div>
+          {editingDetails === tour.id && <form className="mt-3 space-y-2 border-t pt-3" onSubmit={e => { e.preventDefault(); void saveDetails(tour.id); }}>
+            <label className="block text-sm">Музей или коллекция<input className={input} maxLength={200} value={detailForm.museum_name} onChange={e => setDetailForm({ ...detailForm, museum_name: e.target.value })} /></label>
+            <label className="block text-sm">Маршрут<textarea className={input} rows={2} maxLength={3000} value={detailForm.route_description} onChange={e => setDetailForm({ ...detailForm, route_description: e.target.value })} /></label>
+            <label className="block text-sm">Произведения<textarea className={input} rows={2} maxLength={3000} value={detailForm.artwork_highlights} onChange={e => setDetailForm({ ...detailForm, artwork_highlights: e.target.value })} /></label>
+            <div className="flex flex-wrap gap-2"><button disabled={busy} className="rounded-lg bg-indigo-700 px-3 py-2 text-sm text-white">Сохранить</button><button type="button" onClick={() => setEditingDetails(null)} className="rounded-lg border px-3 py-2 text-sm">Отмена</button></div>
+          </form>}
           {meetingEdit === tour.id && <form className="mt-3 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void saveMeeting(tour.id); }}><input aria-label="Новая ссылка на встречу" type="url" required value={newMeetingUrl} onChange={e => setNewMeetingUrl(e.target.value)} className="min-w-0 flex-1 rounded-lg border px-3 py-2" placeholder="https://…" /><button disabled={busy} className="rounded-lg bg-indigo-700 px-3 py-2 text-white">Сохранить</button></form>}
           {meeting?.id === tour.id && <a className="mt-3 inline-block text-sm text-indigo-700 underline" href={meeting.url} target="_blank" rel="noopener noreferrer">Открыть встречу</a>}
           {participants?.id === tour.id && <div className="mt-3 border-t pt-3 text-sm"><h4 className="font-medium">Записавшиеся</h4>{participants.rows.length ? <ul className="mt-2 space-y-1">{participants.rows.map(p => <li key={p.user_id}>{p.username}</li>)}</ul> : <p className="mt-2 text-gray-500">Записей пока нет.</p>}</div>}

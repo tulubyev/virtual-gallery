@@ -3,9 +3,10 @@ import pool from '../config/database';
 
 const router = express.Router();
 const publicFields = `t.id, t.title, t.description, t.starts_at, t.duration_minutes, t.capacity, t.status,
-  t.guide_id, u.username AS guide_name,
+  t.guide_id, u.username AS guide_name, t.museum_name, t.route_description, t.artwork_highlights,
   (SELECT count(*)::int FROM guided_tour_registrations r WHERE r.tour_id = t.id) AS registered`;
 const idValid = (id: string) => /^[1-9]\d{0,14}$/.test(id);
+const validDetails = (data: any) => [['museum_name', 200], ['route_description', 3000], ['artwork_highlights', 3000]].every(([key, max]) => data[key] == null || (typeof data[key] === 'string' && data[key].length <= Number(max)));
 const userOf = (req: Request) => (req as any).user as { user_id: number; role: string };
 
 // Публичный список никогда не содержит ссылку на встречу или данные участников.
@@ -35,9 +36,10 @@ router.get('/my-registrations', async (req: Request, res: Response) => {
 });
 
 router.post('/', async (req: Request, res: Response) => {
-  const { title, description, starts_at, duration_minutes, capacity, meeting_url } = req.body || {};
+  const { title, description, starts_at, duration_minutes, capacity, meeting_url, museum_name, route_description, artwork_highlights } = req.body || {};
   if (typeof title !== 'string' || !title.trim() || title.trim().length > 180 ||
       (description != null && (typeof description !== 'string' || description.length > 5000)) ||
+      !validDetails({ museum_name, route_description, artwork_highlights }) ||
       typeof starts_at !== 'string' || !Number.isFinite(Date.parse(starts_at)) || Date.parse(starts_at) <= Date.now() ||
       !Number.isInteger(duration_minutes) || duration_minutes < 10 || duration_minutes > 480 ||
       !Number.isInteger(capacity) || capacity < 1 || capacity > 500) {
@@ -53,9 +55,9 @@ router.post('/', async (req: Request, res: Response) => {
     } catch { return res.status(400).json({ error: 'Укажите ссылку на встречу, начинающуюся с https://.' }); }
   }
   try {
-    const result = await pool.query(`INSERT INTO guided_tours (guide_id, title, description, starts_at, duration_minutes, capacity, meeting_url)
-      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, status`,
-      [userOf(req).user_id, title.trim(), (description || '').trim(), starts_at, duration_minutes, capacity, url]);
+    const result = await pool.query(`INSERT INTO guided_tours (guide_id, title, description, starts_at, duration_minutes, capacity, meeting_url, museum_name, route_description, artwork_highlights)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, status`,
+      [userOf(req).user_id, title.trim(), (description || '').trim(), starts_at, duration_minutes, capacity, url, (museum_name || '').trim(), (route_description || '').trim(), (artwork_highlights || '').trim()]);
     res.status(201).json({ tour: result.rows[0] });
   } catch { res.status(503).json({ error: 'Не удалось сохранить экскурсию.' }); }
 });
@@ -74,6 +76,20 @@ router.post('/:id/status', async (req: Request, res: Response) => {
     if (!result.rows.length) return res.status(404).json({ error: 'Экскурсия недоступна или её статус нельзя изменить.' });
     res.json({ tour: result.rows[0] });
   } catch { res.status(503).json({ error: 'Не удалось изменить статус.' }); }
+});
+
+router.patch('/:id/details', async (req: Request, res: Response) => {
+  const { museum_name, route_description, artwork_highlights } = req.body || {};
+  if (!idValid(req.params.id) || !validDetails({ museum_name, route_description, artwork_highlights }) ||
+      [museum_name, route_description, artwork_highlights].some(value => typeof value !== 'string'))
+    return res.status(400).json({ error: 'Проверьте описание музея, маршрута и произведений.' });
+  try {
+    const result = await pool.query(`UPDATE guided_tours SET museum_name=$1, route_description=$2, artwork_highlights=$3, updated_at=now()
+      WHERE id=$4 AND (guide_id=$5 OR $6='admin') AND status IN ('draft','published') RETURNING id`,
+      [museum_name.trim(), route_description.trim(), artwork_highlights.trim(), req.params.id, userOf(req).user_id, userOf(req).role]);
+    if (!result.rows.length) return res.status(404).json({ error: 'Экскурсия недоступна.' });
+    res.json({ saved: true });
+  } catch { res.status(503).json({ error: 'Не удалось сохранить описание экскурсии.' }); }
 });
 
 router.patch('/:id/meeting', async (req: Request, res: Response) => {

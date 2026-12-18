@@ -79,6 +79,7 @@ export const RULES: readonly Rule[] = [
   { methods: ['POST'], path: /^\/tours$/, access: GUIDES },
   { methods: ['POST'], path: /^\/tours\/\d+\/status$/, access: GUIDES },
   { methods: ['PATCH'], path: /^\/tours\/\d+\/meeting$/, access: GUIDES },
+  { methods: ['PATCH'], path: /^\/tours\/\d+\/details$/, access: GUIDES },
   { methods: ['PATCH'], path: /^\/tours\/\d+\/state$/, access: GUIDES },
   { methods: ['POST'], path: /^\/tours\/\d+\/register$/, access: 'auth' },
   { methods: ['POST'], path: /^\/tours\/\d+\/unregister$/, access: 'auth' },

@@ -21,13 +21,14 @@ describeDb('экскурсии: права, запись и вместимост
     ({pool, schema} = await isolatedPool()); mockDb.pool = pool;
     await pool.query(`CREATE TABLE users (user_id SERIAL PRIMARY KEY, username TEXT, email TEXT, role TEXT, must_change_password BOOLEAN DEFAULT false, password_changed_at TIMESTAMPTZ)`);
     await pool.query(fs.readFileSync(path.join(__dirname, '../../database/migrations/008_guided_tours.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(__dirname, '../../database/migrations/009_guided_tour_details.sql'), 'utf8'));
     const result = await pool.query(`INSERT INTO users (username,email,role) VALUES ('guide','g@example.org','tour_guide'),('guide2','g2@example.org','tour_guide'),('one','1@example.org','user'),('two','2@example.org','user') RETURNING user_id`);
     [guide, guide2, visitor, visitor2] = result.rows.map((r: any) => r.user_id);
     app = express(); app.use(express.json()); app.use('/api', accessControl); app.use('/api/tours', toursRouter);
   });
   afterAll(async () => { await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await pool.end(); });
   it('публикация, защита ссылки и одновременная запись без превышения вместимости', async () => {
-    const data = {title:'Экскурсия', description:'Залы', starts_at:new Date(Date.now()+3600000).toISOString(), duration_minutes:60, capacity:1, meeting_url:'https://example.org/meeting-secret'};
+    const data = {title:'Экскурсия', description:'Залы', museum_name:'Музей', route_description:'Первый зал', artwork_highlights:'Пейзаж', starts_at:new Date(Date.now()+3600000).toISOString(), duration_minutes:60, capacity:1, meeting_url:'https://example.org/meeting-secret'};
     expect((await request(app).post('/api/tours').set(auth(visitor)).send(data)).status).toBe(403);
     expect((await request(app).post('/api/tours').send(data)).status).toBe(401);
     const created = await request(app).post('/api/tours').set(auth(guide)).send(data);
@@ -37,6 +38,13 @@ describeDb('экскурсии: права, запись и вместимост
     expect((await request(app).post(`/api/tours/${id}/status`).set(auth(guide)).send({status:'published'})).status).toBe(200);
     const list = await request(app).get('/api/tours');
     expect(list.body.tours).toHaveLength(1);
+    expect(list.body.tours[0]).toMatchObject({ museum_name:'Музей', route_description:'Первый зал', artwork_highlights:'Пейзаж' });
+    const details = { museum_name:'Галерея', route_description:'Второй зал', artwork_highlights:'Портрет' };
+    expect((await request(app).patch(`/api/tours/${id}/details`).set(auth(visitor)).send(details)).status).toBe(403);
+    expect((await request(app).patch(`/api/tours/${id}/details`).set(auth(guide2)).send(details)).status).toBe(404);
+    expect((await request(app).patch(`/api/tours/${id}/details`).set(auth(guide)).send(details)).status).toBe(200);
+    expect((await request(app).get('/api/tours')).body.tours[0]).toMatchObject(details);
+    expect((await request(app).patch(`/api/tours/${id}/details`).set(auth(guide)).send({...details, museum_name:'x'.repeat(201)})).status).toBe(400);
     expect(JSON.stringify(list.body)).not.toContain('meeting-secret');
     expect((await request(app).get(`/api/tours/${id}/join`).set(auth(visitor))).status).toBe(404);
     const results = await Promise.all([visitor, visitor2].map(who => request(app).post(`/api/tours/${id}/register`).set(auth(who))));
