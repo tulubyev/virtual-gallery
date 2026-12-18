@@ -161,7 +161,7 @@ const ArtworkDetailPage: React.FC = () => {
 
           // Получить похожие экспонаты
           const similar = await artworkService.getSimilarArtworks(parseInt(id), 6);
-          setSimilarArtworks(similar);
+          setSimilarArtworks(Array.isArray(similar) ? similar : []);
         }
       } catch (error) {
         console.error('Ошибка при загрузке экспоната:', error);
@@ -254,7 +254,7 @@ const ArtworkDetailPage: React.FC = () => {
           
           <TagsContainer>
             <MetaLabel>Теги:</MetaLabel>
-            {artwork.tags && artwork.tags.length > 0 ? (
+            {Array.isArray(artwork.tags) && artwork.tags.length > 0 ? (
               artwork.tags.map((tag, index) => (
                 <Tag key={index}>{tag}</Tag>
               ))
