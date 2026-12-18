@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, User as UserIcon, Sparkles } from 'lucide-react';
+import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, User as UserIcon } from 'lucide-react';
 import { User } from '@/types';
 import { loadBiddingEnabled } from '@/lib/bidding';
 
@@ -12,14 +12,13 @@ interface HeaderProps {
 interface NavItem {
   title: string;
   path: string;
-  ai?: boolean;
 }
 
 const publicNav: NavItem[] = [
   { title: 'Галерея', path: '/galleries' },
   { title: 'Аукцион', path: '/auction' },
-  { title: 'ArtWiki', path: '/artwiki', ai: true },
-  { title: 'RAG', path: '/rag', ai: true },
+  { title: 'ArtWiki', path: '/artwiki' },
+  { title: 'RAG', path: '/rag' },
   { title: 'Экскурсии', path: '/tours' },
   { title: 'О нас', path: '/about' },
 ];
@@ -28,33 +27,33 @@ const roleNav: Record<string, NavItem[]> = {
   admin: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
     { title: '🧪 Новые функции', path: '/new-features' },
   ],
   curator: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   staff: [
     { title: 'Главная', path: '/' },
     { title: 'Галерея', path: '/galleries' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   tour_guide: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Туры', path: '/tours' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   auction_participant: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
 };
 
@@ -116,12 +115,6 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
                 }`}
               >
                 {link.title}
-                {link.ai && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    AI
-                  </span>
-                )}
               </Link>
             ))}
           </nav>
@@ -235,12 +228,6 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
               }`}
             >
               {link.title}
-              {link.ai && (
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  AI
-                </span>
-              )}
             </Link>
           ))}
           {currentUser && dashboardLink[currentUser.role] && (
