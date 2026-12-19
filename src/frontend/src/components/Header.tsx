@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, User as UserIcon } from 'lucide-react';
+import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, Map, User as UserIcon } from 'lucide-react';
 import { User } from '@/types';
 
 interface HeaderProps {
@@ -134,6 +134,7 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
                     { path: '/admin', label: 'Администратор', sub: 'Полное управление', icon: Shield, color: 'bg-indigo-100 text-indigo-600', hover: 'hover:bg-indigo-50' },
                     { path: '/curator', label: 'Куратор', sub: 'Коллекции и выставки', icon: Palette, color: 'bg-purple-100 text-purple-600', hover: 'hover:bg-purple-50' },
                     { path: '/staff', label: 'Сотрудник', sub: 'Оцифровка и анализ', icon: Users, color: 'bg-green-100 text-green-600', hover: 'hover:bg-green-50' },
+                    { path: '/tour-guide', label: 'Экскурсовод', sub: 'Виртуальные экскурсии', icon: Map, color: 'bg-teal-100 text-teal-600', hover: 'hover:bg-teal-50' },
                     { path: '/auction-participant', label: 'Участник аукциона', sub: 'Торги и ставки', icon: Gavel, color: 'bg-amber-100 text-amber-600', hover: 'hover:bg-amber-50' },
                     { path: '/login', label: 'Пользователь', sub: 'Просмотр галереи', icon: UserIcon, color: 'bg-blue-100 text-blue-600', hover: 'hover:bg-blue-50' },
                   ].map(item => (
@@ -222,6 +223,7 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
               {link.title}
             </Link>
           ))}
+          {currentUser?.role === 'admin' && <Link to="/tour-guide" onClick={() => setMobileOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50">Кабинет экскурсовода</Link>}
           {currentUser && dashboardLink[currentUser.role] && (
             <Link
               to={dashboardLink[currentUser.role]}

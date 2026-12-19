@@ -416,18 +416,9 @@ const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
         </div>
       </section>
 
-      <section id="auction-finance" className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-          <h2 className="font-semibold">Задаток и расчёты</h2>
-          <p className="mt-1">Условия внесения, возврата и зачёта обеспечения будут указаны в утверждённых правилах и извещении конкретного аукциона. Приём и возврат платежей на сайте пока не подключены.</p>
-          <p className="mt-1"><Link to="/legal/auction-rules" className="underline">Правила аукциона</Link> сейчас доступны в редакции проекта.</p>
-        </div>
-      </section>
-
       <nav aria-label="Информация об аукционе" className="mx-auto flex max-w-7xl flex-wrap justify-center gap-2 px-4 pb-8 sm:px-6 lg:px-8">
         <Link to="/legal/auction-rules" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Правила аукциона</Link>
-        <a href="#auction-finance" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Задаток и расчёты</a>
-        <Link to="/torgi" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Объявленные торги</Link>
+        <Link to="/auction/finance" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Задаток и расчёты</Link>
       </nav>
 
       {/* ── Bid modal ────────────────────────────────────────────────── */}

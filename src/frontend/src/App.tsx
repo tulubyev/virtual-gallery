@@ -32,6 +32,7 @@ const AboutPage = lazy(() => import('./pages/AboutPage'));
 const PartnersPage = lazy(() => import('./pages/PartnersPage'));
 const NewFeaturesPage = lazy(() => import('./pages/NewFeaturesPage'));
 const AuctionPage = lazy(() => import('./pages/AuctionPage'));
+const AuctionFinancePage = lazy(() => import('./pages/AuctionFinancePage'));
 const TorgiListPage = lazy(() => import('./pages/TorgiListPage'));
 const TorgiAuctionPage = lazy(() => import('./pages/TorgiAuctionPage'));
 const TorgiLotPage = lazy(() => import('./pages/TorgiLotPage'));
@@ -300,6 +301,7 @@ const App: React.FC = () => {
                 <Route path="/virtual-gallery" element={<VirtualGalleryPage />} />
                 <Route path="/gallery-3d" element={<VirtualGalleryPage />} />
                 <Route path="/auction" element={<AuctionPage role={currentUser?.role} />} />
+                <Route path="/auction/finance" element={<AuctionFinancePage />} />
                 <Route path="/torgi" element={<TorgiListPage />} />
                 <Route path="/torgi/admin" element={guard(['curator', 'admin'], <TorgiAdminPage />)} />
                 <Route path="/change-password" element={currentUser
