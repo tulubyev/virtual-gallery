@@ -1,52 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Users, Eye, Heart, TrendingUp, GalleryVerticalEnd, Image, Activity, BarChart3, Sparkles, Gavel, LayoutGrid,
+  Users, GalleryVerticalEnd, Image, Gavel,
 } from 'lucide-react';
 import AiModelsTable from '../components/AiModelsTable';
 import UsersPanel from '../components/admin/UsersPanel';
-import { ROLE_LABELS } from '../lib/userAdmin';
-import { useOverview, fmt, changeText, ago, DASH, type Trend } from '../lib/dashboardStats';
-
-interface StatCardProps { title: string; value: string; change: string; icon: React.ReactNode; trend: 'up' | 'down' | 'flat' }
-
-const StatCard: React.FC<StatCardProps> = ({ title, value, change, icon, trend }) => (
-  <Card>
-    <CardHeader className="flex flex-row items-center justify-between pb-2">
-      <CardTitle className="text-sm font-medium">{title}</CardTitle>
-      <div className="p-2 bg-primary/10 rounded-lg text-primary">{icon}</div>
-    </CardHeader>
-    <CardContent>
-      <div className="text-2xl font-bold">{value}</div>
-      <p className={`text-xs flex items-center ${trend === 'up' ? 'text-green-600' : trend === 'down' ? 'text-red-500' : 'text-muted-foreground'}`}>
-        {trend !== 'flat' && <TrendingUp className={`h-3 w-3 mr-1 ${trend === 'down' ? 'rotate-180' : ''}`} />}
-        {change}
-      </p>
-    </CardContent>
-  </Card>
-);
+import { useOverview, fmt, ago } from '../lib/dashboardStats';
 
 interface ArtworkRow { id: number; title: string; artist: string; style?: string | null; image_url?: string | null; status?: string | null }
-
-const Bar: React.FC<{ label: string; value: number; max: number }> = ({ label, value, max }) => (
-  <div>
-    <div className="flex justify-between text-sm mb-1"><span>{label}</span><span className="font-medium">{fmt(value)}</span></div>
-    <div className="h-2 rounded bg-muted overflow-hidden"><div className="h-full bg-primary" style={{ width: `${max > 0 ? Math.max(2, (value / max) * 100) : 0}%` }} /></div>
-  </div>
-);
-
-const TrendRow: React.FC<{ label: string; t: Trend | null | undefined }> = ({ label, t }) => {
-  const c = changeText(t);
-  return (
-    <div className="flex justify-between text-sm py-2 border-b last:border-0">
-      <span>{label}</span>
-      <span><b>{fmt(t?.last30)}</b> <span className="text-muted-foreground">за 30 дней (раньше: {fmt(t?.prev30)}) · {c.text}</span></span>
-    </div>
-  );
-};
 
 const AdminPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState('overview');
@@ -57,25 +20,37 @@ const AdminPanel: React.FC = () => {
   const [artworksTotal, setArtworksTotal] = useState(0);
   const [artworksError, setArtworksError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (activeTab !== 'artworks' || artworks) return;
-    fetch('/api/artworks?limit=24')
-      .then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(j => { setArtworks(j.artworks); setArtworksTotal(j.total); })
-      .catch(e => setArtworksError(e instanceof Error ? e.message : 'Ошибка'));
-  }, [activeTab, artworks]);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [style, setStyle] = useState('');
+  const [filters, setFilters] = useState<{ styles: string[]; statuses: { status: string | null }[] }>({ styles: [], statuses: [] });
+  const [offset, setOffset] = useState(0);
 
-  // ── Карточки сверху ──────────────────────────────────────────────────────
-  const views = changeText(data?.engagement?.views);
-  const likes = changeText(data?.engagement?.likes);
-  const users30 = changeText(data?.users);
-  const art30 = changeText(data?.artworks);
-  const stats: StatCardProps[] = [
-    { title: 'Пользователей', value: fmt(data?.users?.total), change: users30.text, icon: <Users className="h-4 w-4" />, trend: users30.trend },
-    { title: 'Просмотров экспонатов', value: fmt(data?.engagement?.views.total), change: views.text, icon: <Eye className="h-4 w-4" />, trend: views.trend },
-    { title: 'Лайков', value: fmt(data?.engagement?.likes.total), change: likes.text, icon: <Heart className="h-4 w-4" />, trend: likes.trend },
-    { title: 'Экспонатов', value: fmt(data?.artworks?.total), change: art30.text, icon: <Image className="h-4 w-4" />, trend: art30.trend },
-  ];
+  useEffect(() => {
+    if (activeTab !== 'artworks') return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ limit: '24', offset: String(offset) });
+    if (search.trim()) params.set('search', search.trim());
+    if (status) params.set('status', status);
+    if (style) params.set('style', style);
+    setArtworks(null);
+    setArtworksError(null);
+    fetch(`/api/artworks?${params}`, { signal: controller.signal })
+      .then(async r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(j => { setArtworks(j.artworks); setArtworksTotal(Number(j.total)); })
+      .catch(e => { if (e.name !== 'AbortError') setArtworksError(e.message || 'Ошибка'); });
+    return () => controller.abort();
+  }, [activeTab, search, status, style, offset]);
+
+  useEffect(() => {
+    if (activeTab !== 'artworks') return;
+    const controller = new AbortController();
+    fetch('/api/artworks/filters', { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(j => setFilters({ styles: j.styles || [], statuses: j.statuses || [] }))
+      .catch(e => { if (e.name !== 'AbortError') setArtworksError('Не удалось загрузить варианты фильтрации'); });
+    return () => controller.abort();
+  }, [activeTab]);
 
   const tabBtn = (id: string, label: string) => (
     <button
@@ -88,7 +63,6 @@ const AdminPanel: React.FC = () => {
     <div className="container mx-auto py-8">
       <div className="mb-8 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Админ-панель</h1>
           <p className="text-muted-foreground">Управление платформой виртуальной галереи</p>
         </div>
         <Button variant="outline" size="sm" onClick={reload} disabled={loading}>{loading ? 'Обновление…' : 'Обновить'}</Button>
@@ -96,25 +70,12 @@ const AdminPanel: React.FC = () => {
 
       {error && <div className="mb-6 p-3 rounded-lg bg-red-50 text-red-700 text-sm">Не удалось загрузить статистику ({error}). Показаны прочерки.</div>}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        {stats.map(s => <StatCard key={s.title} {...s} />)}
-      </div>
-
       <div className="flex space-x-4 mb-6 border-b">
         {tabBtn('overview', 'Обзор')}
         {tabBtn('users', 'Пользователи')}
         {tabBtn('artworks', 'Экспонаты')}
-        {tabBtn('analytics', 'Аналитика')}
         {tabBtn('ai-models', 'Модели ИИ')}
-        <div className="flex-1" />
-        <Link to="/artwiki" className="pb-3 px-1 flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors">
-          ArtWiki
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none"><Sparkles className="h-2.5 w-2.5" />AI</span>
-        </Link>
-        <Link to="/rag" className="pb-3 px-1 flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors">
-          RAG
-          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none"><Sparkles className="h-2.5 w-2.5" />AI</span>
-        </Link>
+
       </div>
 
       {activeTab === 'overview' && (
@@ -177,10 +138,15 @@ const AdminPanel: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle>Экспонаты</CardTitle>
-            <CardDescription>Последние добавленные ({fmt(artworksTotal || data?.artworks?.total)} всего). Загрузка и редактирование — в панели куратора.</CardDescription>
+            <CardDescription>Найдено: {fmt(artworksTotal)}. Загрузка и редактирование — в панели куратора.</CardDescription>
           </CardHeader>
           <CardContent>
-            {artworksError && <p className="text-sm text-red-600 mb-3">{artworksError}</p>}
+            <div className="grid gap-3 mb-4 sm:grid-cols-3">
+              <label className="text-sm">Поиск по названию или автору<input aria-label="Поиск экспонатов" value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} className="mt-1 w-full rounded-md border bg-background px-3 py-2" /></label>
+              <label className="text-sm">Статус<select aria-label="Статус экспоната" value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} className="mt-1 w-full rounded-md border bg-background px-3 py-2"><option value="">Все статусы</option>{filters.statuses.filter(x => x.status).map(x => <option key={x.status!} value={x.status!}>{x.status}</option>)}</select></label>
+              <label className="text-sm">Стиль<select aria-label="Стиль экспоната" value={style} onChange={e => { setStyle(e.target.value); setOffset(0); }} className="mt-1 w-full rounded-md border bg-background px-3 py-2"><option value="">Все стили</option>{filters.styles.map(x => <option key={x} value={x}>{x}</option>)}</select></label>
+            </div>
+            {artworksError && <p className="text-sm text-red-600 mb-3" role="alert">{artworksError}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {(artworks ?? []).map(a => (
                 <Card key={a.id} className="overflow-hidden">
@@ -202,67 +168,16 @@ const AdminPanel: React.FC = () => {
                 </Card>
               ))}
             </div>
-            {artworks && artworks.length === 0 && <p className="text-sm text-muted-foreground">Экспонатов пока нет</p>}
+            {artworks && artworks.length === 0 && <p className="text-sm text-muted-foreground">Экспонаты не найдены</p>}
+            {!artworks && !artworksError && <p className="text-sm text-muted-foreground">Загрузка…</p>}
+            {artworksTotal > 24 && <div className="mt-5 flex items-center justify-between gap-3"><Button type="button" variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 24))}>Назад</Button><span className="text-sm">{offset + 1}–{Math.min(offset + 24, artworksTotal)} из {artworksTotal}</span><Button type="button" variant="outline" disabled={offset + 24 >= artworksTotal} onClick={() => setOffset(offset + 24)}>Далее</Button></div>}
           </CardContent>
         </Card>
       )}
 
       {activeTab === 'ai-models' && <AiModelsTable />}
 
-      {activeTab === 'analytics' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Аналитика платформы</CardTitle>
-            <CardDescription>Считается по базе данных; посещаемость по дням пока не собирается</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><Activity className="h-4 w-4" />Активность за 30 дней</CardTitle></CardHeader>
-                <CardContent>
-                  <TrendRow label="Просмотры" t={data?.engagement?.views} />
-                  <TrendRow label="Лайки" t={data?.engagement?.likes} />
-                  <TrendRow label="Новые экспонаты" t={data?.artworks} />
-                  <TrendRow label="Новые пользователи" t={data?.users} />
-                </CardContent>
-              </Card>
 
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-4 w-4" />Пользователи по ролям</CardTitle></CardHeader>
-                <CardContent className="space-y-3">
-                  {data?.users ? (() => {
-                    const entries = Object.entries(data.users.byRole).sort((a, b) => b[1] - a[1]);
-                    const max = Math.max(1, ...entries.map(e => e[1]));
-                    return entries.map(([r, n]) => <Bar key={r} label={ROLE_LABELS[r] ?? r} value={n} max={max} />);
-                  })() : <p className="text-sm text-muted-foreground">{DASH}</p>}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><BarChart3 className="h-4 w-4" />Экспонаты по статусам</CardTitle></CardHeader>
-                <CardContent className="space-y-3">
-                  {data?.artworks?.byStatus ? (() => {
-                    const entries = Object.entries(data.artworks.byStatus);
-                    const max = Math.max(1, ...entries.map(e => e[1]));
-                    return entries.map(([s, n]) => <Bar key={s} label={s} value={n} max={max} />);
-                  })() : <p className="text-sm text-muted-foreground">{DASH} (в базе нет статусов)</p>}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><LayoutGrid className="h-4 w-4" />Залы и аукционы</CardTitle></CardHeader>
-                <CardContent className="text-sm space-y-2">
-                  <div className="flex justify-between"><span>Залов</span><b>{fmt(data?.rooms?.total)}</b></div>
-                  <div className="flex justify-between"><span>Мест для картин (вместимость)</span><b>{fmt(data?.rooms?.capacity)}</b></div>
-                  <div className="flex justify-between"><span>Коллекций</span><b>{fmt(data?.collections?.total)}</b></div>
-                  <div className="flex justify-between"><span>Аукционов идёт / запланировано</span><b>{data?.auctions ? `${fmt(data.auctions.active)} / ${fmt(data.auctions.scheduled)}` : DASH}</b></div>
-                  <div className="flex justify-between"><span>Лотов / ставок</span><b>{data?.auctions ? `${fmt(data.auctions.lots)} / ${fmt(data.auctions.bids)}` : DASH}</b></div>
-                </CardContent>
-              </Card>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };

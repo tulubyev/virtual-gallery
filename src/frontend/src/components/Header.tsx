@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, User as UserIcon, Sparkles } from 'lucide-react';
+import { Palette, LayoutDashboard, LogOut, Menu, X, ChevronDown, Shield, Users, Gavel, Map, User as UserIcon } from 'lucide-react';
 import { User } from '@/types';
-import { loadBiddingEnabled } from '@/lib/bidding';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -12,48 +11,47 @@ interface HeaderProps {
 interface NavItem {
   title: string;
   path: string;
-  ai?: boolean;
 }
 
 const publicNav: NavItem[] = [
   { title: 'Галерея', path: '/galleries' },
   { title: 'Аукцион', path: '/auction' },
-  { title: 'ArtWiki', path: '/artwiki', ai: true },
-  { title: 'RAG', path: '/rag', ai: true },
-  { title: 'О нас', path: '/about' },
-  { title: '🧪 Новые функции', path: '/new-features' },
+  { title: 'ArtWiki', path: '/artwiki' },
+  { title: 'RAG', path: '/rag' },
+  { title: 'Экскурсии', path: '/tours' },
 ];
 
 const roleNav: Record<string, NavItem[]> = {
   admin: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
+    { title: '🧪 Новые функции', path: '/new-features' },
   ],
   curator: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   staff: [
     { title: 'Главная', path: '/' },
     { title: 'Галерея', path: '/galleries' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   tour_guide: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Туры', path: '/tours' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
   auction_participant: [
     { title: 'Галерея', path: '/galleries' },
     { title: 'Аукцион', path: '/auction' },
-    { title: 'ArtWiki', path: '/artwiki', ai: true },
-    { title: 'RAG', path: '/rag', ai: true },
+    { title: 'ArtWiki', path: '/artwiki' },
+    { title: 'RAG', path: '/rag' },
   ],
 };
 
@@ -71,19 +69,14 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
 
   const isActive = (path: string) => location.pathname === path;
 
-  // Пункт «Торги» появляется, только когда торговый движок включён на сервере
-  const [biddingOn, setBiddingOn] = useState(false);
-  useEffect(() => { let alive = true; loadBiddingEnabled().then(on => { if (alive) setBiddingOn(on); }); return () => { alive = false; }; }, []);
-
   const baseLinks = currentUser
     ? roleNav[currentUser.role] ?? publicNav
     : publicNav;
   const isCurator = currentUser?.role === 'curator' || currentUser?.role === 'admin';
   const isStaff = isCurator || currentUser?.role === 'staff';
-  const withCards = isStaff ? [...baseLinks, { title: 'Карточки', path: '/cards' }] : baseLinks;
-  const navLinks = biddingOn
-    ? [...withCards, { title: 'Торги', path: '/torgi' }, ...(isCurator ? [{ title: 'Кабинет торгов', path: '/torgi/admin' }] : [])]
-    : withCards;
+  const withTours = baseLinks.some(item => item.path === '/tours') ? baseLinks : [...baseLinks, { title: 'Экскурсии', path: '/tours' }];
+  const withCards = isStaff ? [...withTours, { title: 'Карточки', path: '/cards' }] : withTours;
+  const navLinks = withCards;
 
   return (
     <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
@@ -114,12 +107,6 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
                 }`}
               >
                 {link.title}
-                {link.ai && (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    AI
-                  </span>
-                )}
               </Link>
             ))}
           </nav>
@@ -147,6 +134,7 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
                     { path: '/admin', label: 'Администратор', sub: 'Полное управление', icon: Shield, color: 'bg-indigo-100 text-indigo-600', hover: 'hover:bg-indigo-50' },
                     { path: '/curator', label: 'Куратор', sub: 'Коллекции и выставки', icon: Palette, color: 'bg-purple-100 text-purple-600', hover: 'hover:bg-purple-50' },
                     { path: '/staff', label: 'Сотрудник', sub: 'Оцифровка и анализ', icon: Users, color: 'bg-green-100 text-green-600', hover: 'hover:bg-green-50' },
+                    { path: '/tour-guide', label: 'Экскурсовод', sub: 'Виртуальные экскурсии', icon: Map, color: 'bg-teal-100 text-teal-600', hover: 'hover:bg-teal-50' },
                     { path: '/auction-participant', label: 'Участник аукциона', sub: 'Торги и ставки', icon: Gavel, color: 'bg-amber-100 text-amber-600', hover: 'hover:bg-amber-50' },
                     { path: '/login', label: 'Пользователь', sub: 'Просмотр галереи', icon: UserIcon, color: 'bg-blue-100 text-blue-600', hover: 'hover:bg-blue-50' },
                   ].map(item => (
@@ -233,14 +221,9 @@ const Header: React.FC<HeaderProps> = ({ currentUser, onLogout }) => {
               }`}
             >
               {link.title}
-              {link.ai && (
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-violet-100 text-violet-600 leading-none">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  AI
-                </span>
-              )}
             </Link>
           ))}
+          {currentUser?.role === 'admin' && <Link to="/tour-guide" onClick={() => setMobileOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50">Кабинет экскурсовода</Link>}
           {currentUser && dashboardLink[currentUser.role] && (
             <Link
               to={dashboardLink[currentUser.role]}

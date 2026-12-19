@@ -38,7 +38,6 @@ import {
   Zap,
   PanelLeftClose,
   PanelLeftOpen,
-  BarChart3,
   BookOpen,
   Clock,
   Wand2,
@@ -185,7 +184,6 @@ const DEFAULT_ROOM: Omit<GalleryRoom, 'id' | 'name'> = {
 const NAV_ITEMS = [
   { tab: 'gallery',     label: 'Галерея',          icon: <Building2 className="h-5 w-5" /> },
   { tab: 'artworks',    label: 'Экспонаты',         icon: <LayoutList className="h-5 w-5" /> },
-  { tab: 'dashboard',   label: 'Дашборд',           icon: <BarChart3 className="h-5 w-5" /> },
   { tab: 'submissions', label: 'На рассмотрении',   icon: <Clock className="h-5 w-5" /> },
   { tab: 'collections', label: 'Коллекции',         icon: <BookOpen className="h-5 w-5" /> },
   { tab: 'analytics',   label: 'Аналитика',         icon: <TrendingUp className="h-5 w-5" /> },
@@ -203,7 +201,7 @@ const selectCls = 'w-full px-3 py-2.5 border rounded-xl focus:outline-none focus
 const CuratorPanel: React.FC = () => {
   // ── UI state ──────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('gallery');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
 
   // ── Сводка и очередь на проверку (реальные данные) ────────────────────────
   const { data: overview } = useOverview();
@@ -251,6 +249,7 @@ const CuratorPanel: React.FC = () => {
   // ── Artwork management ────────────────────────────────────────────────────
   const [artworksList, setArtworksList] = useState<ArtworkRecord[]>([]);
   const [artworksListLoading, setArtworksListLoading] = useState(false);
+  const [artworkActionError, setArtworkActionError] = useState('');
   const [artworkListSearch, setArtworkListSearch] = useState('');
   const [artworkListStatus, setArtworkListStatus] = useState('');
 
@@ -537,6 +536,7 @@ const CuratorPanel: React.FC = () => {
 
   // ── Edit artwork ──────────────────────────────────────────────────────────
   const openEditArtwork = (a: ArtworkRecord) => {
+    setArtworkActionError('');
     setEditingArtwork({ ...a });
     setEditArtworkOpen(true);
   };
@@ -544,6 +544,7 @@ const CuratorPanel: React.FC = () => {
   const handleEditSave = async () => {
     if (!editingArtwork) return;
     setEditSaving(true);
+    setArtworkActionError('');
     try {
       const token = localStorage.getItem('authToken');
       const res = await fetch(`/api/artworks/${editingArtwork.id}`, {
@@ -554,8 +555,8 @@ const CuratorPanel: React.FC = () => {
           artist: editingArtwork.artist,
           year: editingArtwork.year_created ?? '',
           style: editingArtwork.style ?? '',
-          epoch: editingArtwork.epoch ?? '',
-          technique: editingArtwork.medium ?? '',
+          period: editingArtwork.epoch ?? '',
+          medium: editingArtwork.medium ?? '',
           country: editingArtwork.country ?? '',
           dimensions: editingArtwork.dimensions ?? '',
           description: editingArtwork.description ?? '',
@@ -565,35 +566,41 @@ const CuratorPanel: React.FC = () => {
       if (!res.ok) throw new Error('Ошибка сохранения');
       setEditArtworkOpen(false);
       fetchArtworksList(artworkListSearch, artworkListStatus);
-    } catch {
+    } catch (error) {
+      setArtworkActionError(error instanceof Error ? error.message : 'Не удалось сохранить экспонат');
     } finally {
       setEditSaving(false);
     }
   };
 
   const handleStatusChange = async (id: number, newStatus: string) => {
-    const token = localStorage.getItem('authToken');
-    await fetch(`/api/artworks/${id}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ status: newStatus }),
-    });
-    setArtworksList(prev => prev.map(a => a.id === id ? { ...a, status: newStatus } : a));
+    setArtworkActionError('');
+    try {
+      const res = await fetchWithAuth(`/api/artworks/${id}/status`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: newStatus }),
+      });
+      if (!res.ok) throw new Error('Не удалось изменить статус экспоната');
+      setArtworksList(prev => prev.map(a => a.id === id ? { ...a, status: newStatus } : a));
+    } catch (error) {
+      setArtworkActionError(error instanceof Error ? error.message : 'Не удалось изменить статус экспоната');
+    }
   };
 
   const handleDeleteArtwork = async () => {
     if (deleteConfirmId === null) return;
     setDeleting(true);
+    setArtworkActionError('');
     try {
-      const token = localStorage.getItem('authToken');
-      await fetch(`/api/artworks/${deleteConfirmId}`, {
+      const res = await fetchWithAuth(`/api/artworks/${deleteConfirmId}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ archived_by: 'curator' }),
       });
+      if (!res.ok) throw new Error('Не удалось удалить экспонат');
       setArtworksList(prev => prev.filter(a => a.id !== deleteConfirmId));
       setDeleteConfirmId(null);
-    } catch {
+    } catch (error) {
+      setArtworkActionError(error instanceof Error ? error.message : 'Не удалось удалить экспонат');
     } finally {
       setDeleting(false);
     }
@@ -618,27 +625,6 @@ const CuratorPanel: React.FC = () => {
     const q = artworkSearch.toLowerCase();
     return a.title.toLowerCase().includes(q) || (a.artist_name ?? a.artist ?? '').toLowerCase().includes(q);
   });
-
-  // ── Texture generation (stub) ─────────────────────────────────────────────
-  const [generatingTextures, setGeneratingTextures] = useState(false);
-  const handleGenerateTextures = async () => {
-    setGeneratingTextures(true);
-    await new Promise(r => setTimeout(r, 1500));
-    setGeneratingTextures(false);
-    setSaveMsg({ ok: true, text: 'Текстуры сгенерированы' });
-    setTimeout(() => setSaveMsg(null), 3000);
-  };
-
-  // ── AI slots (stub) ───────────────────────────────────────────────────────
-  const [aiSlotsLoading, setAiSlotsLoading] = useState(false);
-  const handleAiSlots = async () => {
-    if (!activeRoom) return;
-    setAiSlotsLoading(true);
-    await new Promise(r => setTimeout(r, 1200));
-    setAiSlotsLoading(false);
-    setSaveMsg({ ok: true, text: 'ИИ-расстановка применена' });
-    setTimeout(() => setSaveMsg(null), 3000);
-  };
 
   // ══════════════════════════════════════════════════════════════════════════
   // RENDER
@@ -736,7 +722,7 @@ const CuratorPanel: React.FC = () => {
 
       {/* ──────────────────── MAIN CONTENT ──────────────────── */}
       <div className="flex-1 min-w-0 overflow-auto">
-        <div className="p-6 max-w-screen-xl">
+        <div className="p-3 sm:p-6 max-w-screen-xl">
 
           {/* Page title */}
           <div className="mb-6 flex items-center justify-between">
@@ -749,7 +735,8 @@ const CuratorPanel: React.FC = () => {
           </div>
 
           {/* Stats strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="mb-6 overflow-x-auto">
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 lg:grid-cols-4 items-stretch gap-3">
             {stats.map((stat, i) => (
               <Card key={i} className="border-0 shadow-sm">
                 <CardContent className="p-4">
@@ -763,6 +750,7 @@ const CuratorPanel: React.FC = () => {
                 </CardContent>
               </Card>
             ))}
+            </div>
           </div>
 
           {/* ─── GALLERY BUILDER ─── */}
@@ -774,11 +762,10 @@ const CuratorPanel: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={handleGenerateTextures}
-                    disabled={generatingTextures}
+                    disabled title="Генерация текстур пока не подключена"
                     className="gap-1.5"
                   >
-                    {generatingTextures ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
+                    <Wand2 className="h-4 w-4" />
                     Сгенерировать текстуры
                   </Button>
                   <a
@@ -808,10 +795,10 @@ const CuratorPanel: React.FC = () => {
                   <Loader2 className="h-6 w-6 animate-spin mr-2" />Загрузка конфигурации…
                 </div>
               ) : galleryConfig ? (
-                <div className="flex gap-5">
+                <div className="flex flex-col lg:flex-row gap-5">
                   {/* Rooms panel */}
                   {!roomsPanelCollapsed && (
-                    <div className="w-72 shrink-0">
+                    <div className="w-full lg:w-72 shrink-0">
                       <Card className="border-0 shadow-sm">
                         <CardHeader className="pb-2">
                           <div className="flex items-center justify-between">
@@ -894,11 +881,10 @@ const CuratorPanel: React.FC = () => {
                               <div className="flex items-center gap-2 flex-wrap">
                                 <Button
                                   variant="outline" size="sm"
-                                  onClick={handleAiSlots}
-                                  disabled={aiSlotsLoading}
+                                  disabled title="ИИ-расстановка пока не подключена"
                                   className="gap-1.5 text-indigo-700 border-indigo-200 bg-indigo-50 hover:bg-indigo-100"
                                 >
-                                  {aiSlotsLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                                  <Sparkles className="h-4 w-4" />
                                   Рассчитать с ИИ
                                 </Button>
                                 <Button variant="outline" size="sm" onClick={openRoomSettings} className="gap-1.5">
@@ -1076,6 +1062,7 @@ const CuratorPanel: React.FC = () => {
                 </Button>
               </div>
 
+              {artworkActionError && <p role="alert" className="mb-3 text-sm text-red-700">{artworkActionError}</p>}
               <Card className="border-0 shadow-sm">
                 <CardContent className="p-0">
                   {artworksListLoading ? (
@@ -1142,7 +1129,7 @@ const CuratorPanel: React.FC = () => {
                                     <Pencil className="h-4 w-4" />
                                   </button>
                                   <button
-                                    onClick={() => setDeleteConfirmId(artwork.id)}
+                                    onClick={() => { setArtworkActionError(''); setDeleteConfirmId(artwork.id); }}
                                     className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors"
                                     title="Удалить"
                                   >
@@ -1169,7 +1156,7 @@ const CuratorPanel: React.FC = () => {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>Недавние материалы</CardTitle>
-                    <Button variant="outline" size="sm">Просмотреть все</Button>
+                    <Button variant="outline" size="sm" onClick={() => setActiveTab('artworks')}>Просмотреть все</Button>
                   </div>
                   <CardDescription>Последние материалы, добавленные пользователями</CardDescription>
                 </CardHeader>
@@ -1187,8 +1174,8 @@ const CuratorPanel: React.FC = () => {
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
-                          <Badge variant={sub.status === 'pending' ? 'default' : sub.status === 'approved' ? 'secondary' : 'destructive'}>
-                            {sub.status === 'pending' ? 'На рассмотрении' : sub.status === 'approved' ? 'Одобрен' : 'Отклонён'}
+                          <Badge variant={sub.status === 'pending' ? 'default' : sub.status === 'rejected' ? 'destructive' : 'secondary'}>
+                            {STATUS_LABELS[sub.status] ?? sub.status}
                           </Badge>
                           <span className="text-xs text-muted-foreground">{sub.date}</span>
                         </div>
@@ -1208,8 +1195,8 @@ const CuratorPanel: React.FC = () => {
                     <Button variant="outline" className="w-full justify-start" onClick={() => setActiveTab('gallery')}>
                       <Building2 className="h-4 w-4 mr-2" />Конструктор галереи
                     </Button>
-                    <Button variant="outline" className="w-full justify-start"><MessageSquare className="h-4 w-4 mr-2" />Ответить на отзывы</Button>
-                    <Button variant="outline" className="w-full justify-start"><Star className="h-4 w-4 mr-2" />Рекомендовать экспонат</Button>
+                    <Button disabled title="Отзывы пока не подключены" variant="outline" className="w-full justify-start"><MessageSquare className="h-4 w-4 mr-2" />Ответить на отзывы</Button>
+                    <Button disabled title="Рекомендации пока не подключены" variant="outline" className="w-full justify-start"><Star className="h-4 w-4 mr-2" />Рекомендовать экспонат</Button>
                   </div>
                 </CardContent>
               </Card>
@@ -1230,7 +1217,7 @@ const CuratorPanel: React.FC = () => {
                       <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <input type="text" placeholder="Поиск..." className="pl-8 pr-4 py-2 border rounded-lg w-full sm:w-64 text-sm" />
                     </div>
-                    <Button variant="outline" size="sm"><Filter className="h-4 w-4 mr-2" />Фильтр</Button>
+                    <Button disabled title="Фильтр пока не подключён" variant="outline" size="sm"><Filter className="h-4 w-4 mr-2" />Фильтр</Button>
                   </div>
                 </div>
               </CardHeader>
@@ -1294,7 +1281,7 @@ const CuratorPanel: React.FC = () => {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>Коллекции</CardTitle>
-                  <Button><Plus className="h-4 w-4 mr-2" />Создать коллекцию</Button>
+                  <Button disabled title="Создание коллекций пока не подключено"><Plus className="h-4 w-4 mr-2" />Создать коллекцию</Button>
                 </div>
                 <CardDescription>Управление коллекциями экспонатов</CardDescription>
               </CardHeader>
@@ -1532,6 +1519,7 @@ const CuratorPanel: React.FC = () => {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
+              {artworkActionError && <p role="alert" className="mb-3 text-sm text-red-700">{artworkActionError}</p>}
               {(editingArtwork.thumbnail_url || editingArtwork.image_url) && (
                 <div className="mb-4 rounded-xl overflow-hidden bg-muted flex items-center justify-center h-36">
                   <img src={editingArtwork.thumbnail_url ?? editingArtwork.image_url} alt={editingArtwork.title} className="max-h-36 object-contain" />
@@ -1608,6 +1596,7 @@ const CuratorPanel: React.FC = () => {
               <h3 className="text-lg font-semibold">Удалить экспонат?</h3>
             </div>
             <p className="text-sm text-muted-foreground mb-6">Экспонат будет удалён. Это действие нельзя отменить.</p>
+            {artworkActionError && <p role="alert" className="mb-3 text-sm text-red-700">{artworkActionError}</p>}
             <div className="flex gap-3">
               <Button variant="outline" className="flex-1" onClick={() => setDeleteConfirmId(null)} disabled={deleting}>Отмена</Button>
               <Button variant="destructive" className="flex-1" onClick={handleDeleteArtwork} disabled={deleting}>

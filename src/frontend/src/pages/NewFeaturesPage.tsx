@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { fetchWithAuth } from '../services/api';
 
 // ── Карточки ──────────────────────────────────────────────────────────────
 import { ArtAuctionCard }        from '@/components/ui/art-auction-card';
@@ -11,7 +13,6 @@ import { ArtArchiveCard }        from '@/components/ui/art-archive-card';
 import { ArtProjectCard }        from '@/components/ui/art-project-card';
 import { ArtStoreCard }          from '@/components/ui/art-store-card';
 import { ArtStudioCard }         from '@/components/ui/art-studio-card';
-import { ArtworkCard }           from '@/components/ui/artwork-card';
 import { GalleryCard }           from '@/components/ui/gallery-card';
 import { VirtualGalleryCard }    from '@/components/ui/virtual-gallery-card';
 import { ArtGalleryCard }        from '@/components/ui/art-gallery-card';
@@ -273,21 +274,6 @@ const studioCards = [
     artistCount:8, artworkCount:185, rating:4.5,
     tags:['цифровое','медиа','3D'], featured:false,
     imageUrl:'https://picsum.photos/seed/su2/400/300' },
-];
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Экспонаты (ArtworkCard)
-// ─────────────────────────────────────────────────────────────────────────────
-const artworkCards = [
-  { title:'Московские крыши', artist:'Игорь Фёдоров', year:2023,
-    imageUrl:'https://picsum.photos/seed/aw1/400/300',
-    tags:['пейзаж','город','акварель'], likes:342, views:4800, rating:4.7 },
-  { title:'Абстракция №5', artist:'Светлана Козлова', year:2024,
-    imageUrl:'https://picsum.photos/seed/aw2/400/300',
-    tags:['абстракция','масло','цвет'], likes:218, views:3100, rating:4.4 },
-  { title:'Зеркало', artist:'Роман Зубков', year:2022,
-    imageUrl:'https://picsum.photos/seed/aw3/400/300',
-    tags:['символизм','портрет','масло'], likes:567, views:7200, rating:4.9 },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -626,6 +612,35 @@ const Divider: React.FC<{ label: string }> = ({ label }) => (
   </div>
 );
 
+type RealArtwork = { id: number; title: string; artist?: string | null; image_url?: string | null; year_created?: number | null; status?: string | null };
+
+const RealArtworkCards: React.FC = () => {
+  const [artworks, setArtworks] = useState<RealArtwork[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetchWithAuth('/api/artworks?limit=12')
+      .then(async response => { if (!response.ok) throw new Error('load'); return response.json(); })
+      .then(data => { if (active) setArtworks(Array.isArray(data.artworks) ? data.artworks : []); })
+      .catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, []);
+  if (error) return <p role="alert" className="text-red-700">Не удалось загрузить экспонаты.</p>;
+  if (!artworks) return <p className="text-gray-500">Загрузка экспонатов…</p>;
+  if (!artworks.length) return <p className="text-gray-500">В базе пока нет экспонатов.</p>;
+  return <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{artworks.map(a => (
+    <article key={a.id} className="overflow-hidden rounded-xl border bg-white shadow-sm">
+      {a.image_url && <img src={a.image_url} alt={a.title} className="aspect-[4/3] w-full object-cover" />}
+      <div className="space-y-2 p-4">
+        <h3 className="font-semibold text-gray-900">{a.title}</h3>
+        <p className="text-sm text-gray-600">{a.artist || 'Автор не указан'}{a.year_created ? ` · ${a.year_created}` : ''}</p>
+        {a.status && <p className="text-xs text-gray-500">Статус: {a.status}</p>}
+        <Link className="inline-block text-sm font-medium text-indigo-700 hover:underline" to={`/artworks/${a.id}`}>Открыть произведение</Link>
+      </div>
+    </article>
+  ))}</div>;
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Главный компонент
 // ─────────────────────────────────────────────────────────────────────────────
@@ -647,6 +662,7 @@ const NewFeaturesPage: React.FC = () => {
                 для будущих разделов — аукцион, выставки, аналитика, коллекции и многое другое.
                 Каждая секция — это готовая UI-заготовка.
               </p>
+              <p className="mt-3 text-sm text-indigo-100">Доступно только администратору. Кроме блока реальных экспонатов ниже, данные на этой странице демонстрационные.</p>
             </div>
           </div>
         </div>
@@ -675,6 +691,13 @@ const NewFeaturesPage: React.FC = () => {
 
       {/* ── Контент ───────────────────────────────────────────────────── */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="mb-8 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Примеры с вымышленными данными служат для выбора интерфейса. Кнопки в них пока не выполняют операции.
+          Рабочие инструменты доступны в <Link className="underline" to="/admin">панели администратора</Link>,{' '}
+          <Link className="underline" to="/curator">кабинете куратора</Link>,{' '}
+          <Link className="underline" to="/staff">кабинете сотрудника</Link> и{' '}
+          <Link className="underline" to="/cards">карточках произведений</Link>.
+        </div>
 
         {/* Экспонаты & Аукцион */}
         {activeTab === 'artworks' && (
@@ -683,12 +706,8 @@ const NewFeaturesPage: React.FC = () => {
               title="Экспонаты & Аукцион"
               desc="Карточки произведений, лоты аукциона и профили участников торгов."
             />
-            <Divider label="Карточки экспонатов (ArtworkCard)" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {artworkCards.map((a, i) => (
-                <ArtworkCard key={i} {...a} onLike={() => {}} onView={() => {}} onShare={() => {}} />
-              ))}
-            </div>
+            <Divider label="Экспонаты из базы" />
+            <RealArtworkCards />
             <Divider label="Лоты аукциона (ArtAuctionCard)" />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {auctionCards.map((a, i) => (

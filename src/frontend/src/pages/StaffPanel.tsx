@@ -60,8 +60,13 @@ interface UploadHistoryItem {
   artist: string;
   style: string;
   uploadedAt: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: string;
 }
+
+const artworkStatusLabel = (status: string) => ({
+  pending: 'На проверке', approved: 'Одобрен', rejected: 'Отклонён',
+  published: 'Опубликован', active: 'Активен', draft: 'Черновик', archived: 'В архиве',
+} as Record<string, string>)[status] ?? status;
 
 // ── DropZone helper ────────────────────────────────────────────────────────────
 
@@ -178,7 +183,7 @@ const StaffPanel: React.FC = () => {
       setUploadHistory(j.artworks.map((a: any): UploadHistoryItem => ({
         id: a.id, title: a.title, artist: a.artist, style: a.style ?? DASH,
         uploadedAt: a.created_at ? new Date(a.created_at).toLocaleDateString('ru-RU') : DASH,
-        status: a.status === 'pending' ? 'pending' : a.status === 'rejected' ? 'rejected' : 'approved',
+        status: a.status ?? 'Не указан',
       })));
     }).catch(() => {});
   }, [uploadSuccess]);
@@ -508,8 +513,8 @@ const StaffPanel: React.FC = () => {
                       <p className="text-xs text-muted-foreground truncate">{item.artist} · {item.style}</p>
                       <div className="flex items-center justify-between mt-1">
                         <p className="text-xs text-gray-400">{item.uploadedAt}</p>
-                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${item.status === 'approved' ? 'bg-green-100 text-green-700' : item.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
-                          {item.status === 'approved' ? 'Одобрен' : item.status === 'pending' ? 'На проверке' : 'Отклонён'}
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${item.status === 'approved' || item.status === 'published' ? 'bg-green-100 text-green-700' : item.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : item.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                          {artworkStatusLabel(item.status)}
                         </span>
                       </div>
                     </div>
@@ -597,7 +602,8 @@ const StaffPanel: React.FC = () => {
                 </Button>
                 <Button
                   variant="outline"
-                  disabled={!frontFile}
+                  disabled
+                  title="AI-анализ пока не подключён"
                   className="gap-1.5 text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100"
                 >
                   <Sparkles className="h-4 w-4" />
@@ -614,7 +620,7 @@ const StaffPanel: React.FC = () => {
         <Card className="border-0 shadow-sm">
           <CardHeader>
             <CardTitle>История загрузок</CardTitle>
-            <CardDescription>Все загруженные вами произведения</CardDescription>
+            <CardDescription>Последние 20 произведений галереи</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <table className="w-full text-sm">
@@ -643,8 +649,8 @@ const StaffPanel: React.FC = () => {
                     <td className="px-4 py-3 text-muted-foreground">{item.style}</td>
                     <td className="px-4 py-3 text-muted-foreground">{item.uploadedAt}</td>
                     <td className="px-4 py-3">
-                      <span className={`text-xs font-semibold px-2 py-1 rounded-full ${item.status === 'approved' ? 'bg-green-100 text-green-700' : item.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
-                        {item.status === 'approved' ? 'Одобрен' : item.status === 'pending' ? 'На проверке' : 'Отклонён'}
+                      <span className={`text-xs font-semibold px-2 py-1 rounded-full ${item.status === 'approved' || item.status === 'published' ? 'bg-green-100 text-green-700' : item.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : item.status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                        {artworkStatusLabel(item.status)}
                       </span>
                     </td>
                   </tr>

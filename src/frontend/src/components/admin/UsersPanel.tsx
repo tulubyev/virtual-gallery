@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { KeyRound, UserPlus, Copy, Check } from 'lucide-react';
 import {
   type AdminUser, type IssuedPassword, ROLES, ROLE_HINTS, ROLE_LABELS,
-  createUser, formatDate, handoverText, listUsers, passwordState, resetPassword, resetWarning, roleChangeWarning, setRole,
+  createUser, formatDate, handoverText, listUsers, passwordState, resetPassword, resetWarning, roleChangeWarning, setRole, updateUser, deleteUser,
 } from '../../lib/userAdmin';
 
 const input = 'w-full px-3 py-2 border rounded-lg bg-background text-sm';
@@ -81,6 +81,9 @@ const UsersPanel: React.FC<{ total?: number; onChanged?: () => void }> = ({ tota
   const [creating, setCreating] = useState(false);
   const [issued, setIssued] = useState<{ value: IssuedPassword; verb: string } | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<AdminUser | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
 
   const load = useCallback(async () => {
     try { const r = await listUsers(search); setUsers(r.users); setCount(r.total); setError(''); }
@@ -104,18 +107,43 @@ const UsersPanel: React.FC<{ total?: number; onChanged?: () => void }> = ({ tota
     finally { setBusyId(null); }
   }
 
+  async function saveUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    setBusyId(editing.user_id); setError('');
+    try { await updateUser(editing.user_id, { username: editName, email: editEmail }); setEditing(null); await load(); onChanged?.(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Не удалось сохранить пользователя.'); }
+    finally { setBusyId(null); }
+  }
+
+  async function removeUser(u: AdminUser) {
+    if (!window.confirm(`Удалить пользователя «${u.username}» (${u.email})? Это действие нельзя отменить.`)) return;
+    setBusyId(u.user_id); setError('');
+    try { await deleteUser(u.user_id); if (editing?.user_id === u.user_id) setEditing(null); await load(); onChanged?.(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Не удалось удалить пользователя.'); }
+    finally { setBusyId(null); }
+  }
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
           <CardTitle>Пользователи</CardTitle>
-          <CardDescription>Всего: {count || total || 0}. Здесь можно создать пользователя, назначить роль и выдать временный пароль.</CardDescription>
+          <CardDescription>Всего: {count || total || 0}. Здесь можно управлять данными, ролями и доступом пользователей.</CardDescription>
         </div>
         {!creating && <Button type="button" onClick={() => { setCreating(true); setIssued(null); }}><UserPlus className="h-4 w-4 mr-1" />Создать</Button>}
       </CardHeader>
       <CardContent>
         {issued && <IssuedPasswordCard issued={issued.value} verb={issued.verb} onClose={() => setIssued(null)} />}
         {creating && <CreateForm onCancel={() => setCreating(false)} onCreated={value => { setCreating(false); setIssued({ value, verb: 'Создан пользователь' }); load(); onChanged?.(); }} />}
+        {editing && <form onSubmit={saveUser} className="rounded-lg border p-4 mb-4 space-y-3">
+          <h3 className="font-semibold">Редактирование пользователя</h3>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="text-sm">Имя<input required minLength={2} maxLength={50} value={editName} onChange={e => setEditName(e.target.value)} className={input} /></label>
+            <label className="text-sm">E-mail<input required type="email" maxLength={100} value={editEmail} onChange={e => setEditEmail(e.target.value)} className={input} /></label>
+          </div>
+          <div className="flex gap-2"><Button type="submit" disabled={busyId === editing.user_id}>Сохранить</Button><Button type="button" variant="ghost" onClick={() => setEditing(null)}>Отмена</Button></div>
+        </form>}
         <form className="flex gap-2 mb-4" onSubmit={e => { e.preventDefault(); load(); }}>
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Имя или e-mail" className={`${input} flex-1`} />
           <Button type="submit" variant="outline">Найти</Button>
@@ -144,7 +172,11 @@ const UsersPanel: React.FC<{ total?: number; onChanged?: () => void }> = ({ tota
                     </td>
                     <td className="p-3">{formatDate(u.created_at)}</td>
                     <td className="p-3 text-right">
-                      {!self && <Button type="button" variant="outline" size="sm" disabled={busyId === u.user_id} onClick={() => reset(u)}><KeyRound className="h-4 w-4 mr-1" />Временный пароль</Button>}
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button type="button" variant="outline" size="sm" disabled={busyId === u.user_id} onClick={() => { setEditing(u); setEditName(u.username); setEditEmail(u.email); setError(''); }}>Изменить</Button>
+                        {!self && <Button type="button" variant="outline" size="sm" disabled={busyId === u.user_id} onClick={() => reset(u)}><KeyRound className="h-4 w-4 mr-1" />Временный пароль</Button>}
+                        {!self && <Button type="button" variant="destructive" size="sm" disabled={busyId === u.user_id} onClick={() => removeUser(u)}>Удалить</Button>}
+                      </div>
                     </td>
                   </tr>
                 );

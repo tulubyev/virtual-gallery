@@ -1,6 +1,28 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchWithAuth } from '../services/api';
-import { MapPin, Clock, Users, Star, Eye, GalleryVerticalEnd, Search } from 'lucide-react';
+import { GalleryVerticalEnd, Search } from 'lucide-react';
+import { parseMarkdown, type Inline } from '../lib/legal';
+
+const InlineText: React.FC<{ items: Inline[] }> = ({ items }) => <>{items.map((item, index) => {
+  if (item.kind === 'bold') return <strong key={index}>{item.text}</strong>;
+  if (item.kind === 'em') return <em key={index}>{item.text}</em>;
+  return <React.Fragment key={index}>{item.text}</React.Fragment>;
+})}</>;
+
+const AnswerText: React.FC<{ text: string }> = ({ text }) => {
+  const blocks = parseMarkdown(text.replace(/^(\s*)[•●]\s+/gm, '$1- '));
+  return <div className="space-y-2 break-words text-sm leading-relaxed text-gray-700">
+    {blocks.map((block, index) => {
+      if (block.kind === 'heading') return <p key={index} className="font-semibold"><InlineText items={block.inlines} /></p>;
+      if (block.kind === 'paragraph' || block.kind === 'quote') return <p key={index} className={block.kind === 'quote' ? 'border-l-2 border-indigo-200 pl-3' : undefined}>{block.lines.map((line, i) => <React.Fragment key={i}>{i > 0 && <br />}<InlineText items={line} /></React.Fragment>)}</p>;
+      if (block.kind === 'list') {
+        const List = block.ordered ? 'ol' : 'ul';
+        return <List key={index} className={`${block.ordered ? 'list-decimal' : 'list-disc'} space-y-1 pl-5`}>{block.items.map((item, i) => <li key={i}><InlineText items={item} /></li>)}</List>;
+      }
+      return <div key={index} className="overflow-x-auto"><table className="text-left text-xs"><thead><tr>{block.header.map((cell, i) => <th key={i} className="border px-2 py-1"><InlineText items={cell} /></th>)}</tr></thead><tbody>{block.rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border px-2 py-1"><InlineText items={cell} /></td>)}</tr>)}</tbody></table></div>;
+    })}
+  </div>;
+};
 
 interface Message {
   role: 'user' | 'assistant';
@@ -332,78 +354,6 @@ function getDemoAnswer(question: string): string {
   return 'В демо-режиме AI-сервис недоступен. Попробуйте спросить об одной из следующих тем — на них доступны заготовленные ответы:\n• Стили и движения: импрессионизм, барокко, кубизм, сюрреализм, абстракционизм, романтизм, экспрессионизм, реализм, поп-арт\n• Архитектура: готика, барочная архитектура, модернизм (Баухаус, Ле Корбюзье)\n• Декоративное искусство: ар нуво, ар деко, керамика, гобелен, ювелирное искусство\n• Художники: Ван Гог, Моне, Пикассо, Дали, Рембрандт, Леонардо да Винчи, Микеланджело\n• Техники живописи: масло, акварель, темпера, фреска, акрил\n• Другое: эпохи в истории искусства, Возрождение, скульптура, фотография';
 }
 
-interface Gallery {
-  id: string;
-  name: string;
-  description: string;
-  location: string;
-  openingHours: string;
-  visitorCount: number;
-  tags: string[];
-  featured: boolean;
-  rating: number;
-  artworksCount: number;
-  color: string;
-  icon: string;
-}
-
-const GALLERIES: Gallery[] = [
-  {
-    id: '1', icon: '🎨', color: 'purple',
-    name: 'Галерея современного искусства',
-    description: 'Коллекция современных произведений от ведущих художников 21 века.',
-    location: 'Центральный район, ул. Искусств, 15',
-    openingHours: 'Ежедневно 10:00–20:00',
-    visitorCount: 12500, tags: ['современное', 'экспериментальное', 'цифровое'], featured: true,
-    rating: 4.8, artworksCount: 1240,
-  },
-  {
-    id: '2', icon: '🏛', color: 'indigo',
-    name: 'Классическая галерея',
-    description: 'Шедевры живописи и скульптуры от мастеров прошлых эпох.',
-    location: 'Исторический квартал, пр. Культуры, 42',
-    openingHours: 'Пн–Пт 9:00–18:00, Сб–Вс 10:00–17:00',
-    visitorCount: 8700, tags: ['классическое', 'живопись', 'скульптура'], featured: true,
-    rating: 4.7, artworksCount: 850,
-  },
-  {
-    id: '3', icon: '💻', color: 'sky',
-    name: 'Галерея цифрового искусства',
-    description: 'Инновационные работы, созданные с использованием цифровых технологий.',
-    location: 'Технопарк, здание 5, эт. 3',
-    openingHours: 'Круглосуточно',
-    visitorCount: 5400, tags: ['цифровое', 'интерактивное', 'VR'], featured: false,
-    rating: 4.6, artworksCount: 420,
-  },
-  {
-    id: '4', icon: '🧵', color: 'orange',
-    name: 'Галерея народного искусства',
-    description: 'Традиционные ремесла и народные промыслы со всего мира.',
-    location: 'Этноквартал, ул. Ремесел, 7',
-    openingHours: 'Пн–Вс 11:00–19:00',
-    visitorCount: 3200, tags: ['народное', 'ремесла', 'традиции'], featured: false,
-    rating: 4.5, artworksCount: 680,
-  },
-  {
-    id: '5', icon: '🌸', color: 'emerald',
-    name: 'Музей импрессионизма',
-    description: 'Коллекция работ импрессионистов 19-го века.',
-    location: 'Парк культуры, ул. Художников, 25',
-    openingHours: 'Вт–Вс 10:00–18:00',
-    visitorCount: 7200, tags: ['импрессионизм', '19 век', 'Франция'], featured: true,
-    rating: 4.9, artworksCount: 320,
-  },
-  {
-    id: '6', icon: '📡', color: 'blue',
-    name: 'Современные инсталляции',
-    description: 'Интерактивные и мультимедийные инсталляции современных художников.',
-    location: 'Арт-квартал, ул. Инноваций, 8',
-    openingHours: 'Пн–Сб 12:00–21:00',
-    visitorCount: 4100, tags: ['инсталляция', 'интерактив', 'цифровое'], featured: false,
-    rating: 4.4, artworksCount: 150,
-  },
-];
-
 const colorClasses: Record<string, { bg: string; text: string; border: string; hover: string }> = {
   purple: { bg: 'bg-purple-100', text: 'text-purple-600', border: 'hover:border-purple-200', hover: 'group-hover:bg-purple-200' },
   amber:  { bg: 'bg-amber-100',  text: 'text-amber-600',  border: 'hover:border-amber-200',  hover: 'group-hover:bg-amber-200'  },
@@ -463,14 +413,12 @@ const ArtWikiPage: React.FC = () => {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [gallerySearch, setGallerySearch] = useState('');
-
-  const filteredGalleries = useMemo(() =>
-    GALLERIES.filter(g =>
-      g.name.toLowerCase().includes(gallerySearch.toLowerCase()) ||
-      g.description.toLowerCase().includes(gallerySearch.toLowerCase()) ||
-      g.tags.some(t => t.toLowerCase().includes(gallerySearch.toLowerCase()))
-    ),
-  [gallerySearch]);
+  const filteredGalleries = useMemo(() => {
+    const query = gallerySearch.trim().toLowerCase();
+    return MUSEUMS.filter(museum =>
+      [museum.name, museum.city, museum.description, museum.domain].some(value => value.toLowerCase().includes(query)),
+    );
+  }, [gallerySearch]);
 
   useEffect(() => {
     checkAiStatus();
@@ -485,7 +433,8 @@ const ArtWikiPage: React.FC = () => {
   }, [messages]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const container = messagesEndRef.current?.parentElement;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages]);
 
   async function checkAiStatus() {
@@ -523,12 +472,14 @@ const ArtWikiPage: React.FC = () => {
         body: JSON.stringify({ message: question, history }),
       });
       const data = await res.json();
-      const reply = data.reply ?? data.message ?? data.answer ?? 'Ответ получен.';
+      if (!res.ok) throw new Error('AI request failed');
+      const reply = data.reply ?? data.message ?? data.answer;
+      if (typeof reply !== 'string' || !reply.trim()) throw new Error('Empty AI reply');
       setMessages(prev => [...prev, { role: 'assistant', text: reply, time: now() }]);
     } catch {
       setMessages(prev => [
         ...prev,
-        { role: 'assistant', text: getDemoAnswer(question), time: now() },
+        { role: 'assistant', text: 'Не удалось получить ответ от ИИ-сервиса. Попробуйте позже.', time: now() },
       ]);
     } finally {
       setLoading(false);
@@ -554,61 +505,31 @@ const ArtWikiPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 -m-4 md:-m-6">
+    <div className="min-h-screen bg-gray-50 text-gray-900">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16">
         {/* Page Header */}
         <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 bg-purple-100 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-4">
-            <span>📖</span>
-            Энциклопедия искусства
-          </div>
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">ArtWiki</h1>
+          <h1 className="sr-only">ArtWiki</h1>
           <p className="text-gray-600 max-w-2xl mx-auto text-lg">
             Ваш персональный гид в мире искусства. Задайте вопрос AI-ассистенту и получите ответ на основе обширной базы знаний.
           </p>
         </div>
 
-        {/* Topic Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
-          {TOPIC_CARDS.map(card => {
-            const c = colorClasses[card.color] ?? colorClasses.purple;
-            return (
-              <button
-                key={card.label}
-                onClick={() => sendMessage(card.question)}
-                className={`bg-white/95 backdrop-blur-sm rounded-xl p-5 border border-gray-100 ${c.border} hover:shadow-md transition-all cursor-pointer group text-left`}
-              >
-                <div className={`w-10 h-10 ${c.bg} rounded-lg flex items-center justify-center mb-3 ${c.hover} transition-colors`}>
-                  <span className="text-xl">{card.icon}</span>
-                </div>
-                <h3 className="font-semibold text-gray-900 text-sm mb-1">{card.label}</h3>
-                <p className="text-xs text-gray-500">{card.description}</p>
-              </button>
-            );
-          })}
-        </div>
-
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start mb-12">
         {/* AI Chat */}
-        <div className="max-w-2xl mx-auto mb-12">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center">
-              <span className="text-xl">🤖</span>
-            </div>
-            <h2 className="text-2xl font-semibold text-gray-900">AI Ассистент</h2>
-          </div>
-
+        <div className="min-w-0">
           <div className="bg-white/95 rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
             {/* Chat Header */}
             <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
                 <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center">
                   <span className="text-xl">🤖</span>
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="text-lg font-semibold text-white">Art Assistant</h3>
                   <p className="text-white/70 text-xs">Эксперт по истории искусства</p>
                 </div>
-                <div className="ml-auto flex items-center gap-2">
+                <div className="w-full sm:w-auto sm:ml-auto flex items-center justify-end gap-2">
                   {showClearConfirm ? (
                     <div className="flex items-center gap-2 bg-white/15 rounded-full px-3 py-1">
                       <span className="text-white text-xs">Очистить чат?</span>
@@ -675,7 +596,7 @@ const ArtWikiPage: React.FC = () => {
                       ? 'bg-white rounded-tl-none'
                       : 'bg-indigo-600 text-white rounded-tr-none'
                   }`}>
-                    <p className={`text-sm ${msg.role === 'user' ? 'text-white' : 'text-gray-700'}`}>{msg.text}</p>
+                    {msg.role === 'assistant' ? <AnswerText text={msg.text} /> : <p className="whitespace-pre-wrap break-words text-sm text-white">{msg.text}</p>}
                     <p className={`text-xs mt-2 ${msg.role === 'user' ? 'text-white/60' : 'text-gray-400'}`}>{msg.time}</p>
                   </div>
                 </div>
@@ -736,6 +657,31 @@ const ArtWikiPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Topics follow the assistant on mobile and sit beside it on large screens. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 lg:pt-[4.5rem]">
+          {TOPIC_CARDS.map(card => {
+            const c = colorClasses[card.color] ?? colorClasses.purple;
+            return (
+              <button
+                key={card.label}
+                type="button"
+                disabled={loading}
+                onClick={() => sendMessage(card.question)}
+                className={`flex items-center gap-4 bg-white/95 rounded-xl p-4 border border-gray-100 ${c.border} hover:shadow-md transition-all text-left disabled:opacity-60`}
+              >
+                <span className={`w-10 h-10 shrink-0 ${c.bg} rounded-lg flex items-center justify-center ${c.hover}`} aria-hidden="true">
+                  <span className="text-xl">{card.icon}</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-gray-900 text-sm mb-1">{card.label}</span>
+                  <span className="block text-xs text-gray-500">{card.description}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        </div>
+
         {/* World Museums */}
         <div>
           <div className="text-center mb-8">
@@ -783,14 +729,9 @@ const ArtWikiPage: React.FC = () => {
         {/* ── Virtual Galleries ── */}
         <div className="mt-14">
           <div className="text-center mb-8">
-            <div className="inline-flex items-center gap-2 bg-indigo-100 text-indigo-700 px-4 py-2 rounded-full text-sm font-medium mb-3">
-              <span>🏛</span>
-              Виртуальные галереи
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте коллекции</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Исследуйте виртуальные музеи мира</h2>
             <p className="text-gray-600 max-w-xl mx-auto text-sm">
-              Immersive 3D-пространства с произведениями искусства со всего мира.
-              Нажмите на карточку, чтобы посетить галерею.
+              Откройте онлайн-коллекции музеев мира, нажав на карточку.
             </p>
           </div>
 
@@ -801,94 +742,38 @@ const ArtWikiPage: React.FC = () => {
               type="text"
               value={gallerySearch}
               onChange={e => setGallerySearch(e.target.value)}
-              placeholder="Поиск галерей по названию или тегу..."
+              placeholder="Поиск музеев и коллекций..."
               className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-transparent"
             />
           </div>
 
-          {/* Gallery cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredGalleries.map(gallery => {
-              const c = colorClasses[gallery.color] ?? colorClasses.purple;
-              return (
-                <div
-                  key={gallery.id}
-                  className={`bg-white/95 rounded-xl p-5 border border-gray-100 ${c.border} hover:shadow-lg transition-all group text-left relative`}
-                >
-                  {gallery.featured && (
-                    <span className="absolute top-3 right-3 bg-amber-100 text-amber-700 text-xs font-medium px-2 py-0.5 rounded-full">
-                      Рекомендуем
-                    </span>
-                  )}
-
-                  {/* Header */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className={`w-11 h-11 ${c.bg} rounded-xl flex items-center justify-center ${c.hover} transition-colors flex-shrink-0`}>
-                      <span className="text-xl">{gallery.icon}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="font-semibold text-gray-900 text-sm leading-tight">{gallery.name}</h4>
-                      <div className="flex items-center gap-1 mt-0.5">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="text-xs text-gray-500">{gallery.rating.toFixed(1)}</span>
-                        <span className="text-gray-300 text-xs">·</span>
-                        <span className="text-xs text-gray-400">{gallery.artworksCount} экспонатов</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <p className="text-sm text-gray-600 mb-3 leading-relaxed">{gallery.description}</p>
-
-                  {/* Meta */}
-                  <div className="space-y-1.5 mb-3">
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <MapPin className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span className="truncate">{gallery.location}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <Clock className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span>{gallery.openingHours}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                      <Users className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                      <span>{gallery.visitorCount.toLocaleString()} посетителей</span>
-                    </div>
-                  </div>
-
-                  {/* Tags */}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {gallery.tags.map(tag => (
-                      <span key={tag} className={`text-xs px-2 py-0.5 rounded-full ${c.bg} ${c.text} font-medium`}>
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Button */}
-                  <button className={`w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-medium transition-all ${c.bg} ${c.text} hover:opacity-80`}>
-                    <Eye className="h-4 w-4" />
-                    Посетить галерею
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {filteredGalleries.length === 0 && (
+          <div className="max-h-[36rem] overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-gray-50 p-3 sm:p-4" role="region" aria-label="Виртуальные музеи мира" tabIndex={0}>
+          {filteredGalleries.length === 0 ? (
             <div className="text-center py-12">
-              <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <GalleryVerticalEnd className="h-8 w-8 text-indigo-500" />
-              </div>
-              <p className="text-gray-500 text-sm">Галереи не найдены. Попробуйте другой запрос.</p>
-              <button
-                onClick={() => setGallerySearch('')}
-                className="mt-3 text-xs text-indigo-600 hover:text-indigo-700 underline"
-              >
-                Сбросить поиск
-              </button>
+              <GalleryVerticalEnd className="h-8 w-8 text-indigo-400 mx-auto mb-4" />
+              <p className="text-gray-500 text-sm">Коллекции не найдены. Попробуйте другой запрос.</p>
+              {gallerySearch && <button type="button" onClick={() => setGallerySearch('')} className="mt-3 text-xs text-indigo-600 underline">Сбросить поиск</button>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredGalleries.map(museum => {
+                const c = colorClasses[museum.color] ?? colorClasses.purple;
+                return (
+                  <a key={museum.name} href={museum.url} target="_blank" rel="noopener noreferrer"
+                    aria-label={`${museum.name} — открыть коллекцию в новой вкладке`}
+                    className={`group block bg-white rounded-xl p-5 border border-gray-200 ${c.border} hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-shadow`}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className={`w-11 h-11 ${c.bg} rounded-xl flex items-center justify-center shrink-0`} aria-hidden="true">{museum.icon}</span>
+                      <span className="min-w-0"><span className="block font-semibold text-gray-900">{museum.name}</span>
+                        <span className="block mt-1 text-xs text-gray-500">{museum.city}</span></span>
+                    </div>
+                    <p className="text-sm text-gray-600 leading-relaxed">{museum.description}</p>
+                  </a>
+                );
+              })}
             </div>
           )}
+          </div>
         </div>
 
       </div>

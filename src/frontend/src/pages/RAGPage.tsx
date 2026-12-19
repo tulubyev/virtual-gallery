@@ -22,7 +22,7 @@ const RAGPage: React.FC = () => {
   const tabs: Array<{ id: Tab; label: string }> = [{ id: 'ask', label: 'Спросить' }, ...(staff ? [{ id: 'documents' as Tab, label: 'Документы' }] : [])];
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 -m-4 md:-m-6">
+    <div className="min-h-screen bg-gray-50 text-gray-900">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-10 pb-16">
         <header className="text-center mb-8">
           <h1 className="text-3xl md:text-4xl font-bold mb-2">Вопросы по документам</h1>

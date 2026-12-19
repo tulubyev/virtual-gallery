@@ -68,6 +68,7 @@ app.use('/api/display-settings', noCacheMiddleware, require('./src/routes/displa
 app.use('/api/stats', noCacheMiddleware, require('./src/routes/stats'));
 app.use('/api/public-config', noCacheMiddleware, require('./src/routes/public-config'));
 app.use('/api/auctions', noCacheMiddleware, require('./src/routes/auctions'));
+app.use('/api/tours', noCacheMiddleware, require('./src/routes/guidedTours'));
 
 // Static assets
 app.use('/js', express.static(path.join(__dirname, 'public/js')));

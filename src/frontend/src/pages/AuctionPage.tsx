@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { fetchWithAuth } from '../services/api';
 import {
   Gavel, Image, Users, Hand, ChevronDown, ChevronUp,
-  Loader2, Inbox, Crown, Trophy, UserCheck, LayoutDashboard,
+  Loader2, Crown, Trophy,
   X,
 } from 'lucide-react';
 
@@ -80,7 +80,7 @@ function formatCountdown(endDatetime: string): { text: string; ended: boolean } 
   return { text, ended: false };
 }
 
-const AuctionPage: React.FC = () => {
+const AuctionPage: React.FC<{ role?: string }> = ({ role }) => {
   const [stats, setStats] = useState<AuctionStats>({ active_auctions: 0, total_lots: 0, total_participants: 0, total_bids: 0 });
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [filter, setFilter] = useState('');
@@ -211,31 +211,32 @@ const AuctionPage: React.FC = () => {
 
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <section
-        className="text-white py-20 lg:py-28"
+        className="text-white py-7 sm:py-10"
         style={{ background: 'linear-gradient(135deg, #78350f 0%, #d97706 50%, #fbbf24 100%)' }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="text-4xl lg:text-5xl font-bold mb-6">Аукционы Virtual Gallery</h1>
-          <p className="text-xl lg:text-2xl text-amber-100 max-w-3xl mx-auto leading-relaxed">
-            Торги за уникальные произведения искусства — участвуйте в аукционах и пополняйте свою коллекцию шедеврами.
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h1 className="sr-only">Аукционы</h1>
+          <p className="mt-2 text-sm sm:text-base text-amber-50 max-w-2xl leading-relaxed">
+            Смотрите лоты, следите за торгами и участвуйте в аукционах произведений искусства.
           </p>
+          {(role === 'admin' || role === 'curator') && <Link to="/torgi/admin" className="mt-4 inline-block rounded-lg bg-white px-3 py-2 text-sm font-semibold text-amber-900">Создать аукцион</Link>}
         </div>
       </section>
 
       {/* ── Stats bar ────────────────────────────────────────────────── */}
-      <section className="py-8 -mt-10 relative z-10">
+      <section className="pt-4 sm:pt-5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
             {[
               { icon: <Gavel className="w-5 h-5 text-amber-600" />, bg: 'bg-amber-100', value: stats.active_auctions, label: 'Активные аукционы' },
               { icon: <Image className="w-5 h-5 text-blue-600" />, bg: 'bg-blue-100', value: stats.total_lots, label: 'Всего лотов' },
               { icon: <Users className="w-5 h-5 text-green-600" />, bg: 'bg-green-100', value: stats.total_participants, label: 'Участников' },
               { icon: <Hand className="w-5 h-5 text-purple-600" />, bg: 'bg-purple-100', value: stats.total_bids, label: 'Ставок' },
             ].map(s => (
-              <div key={s.label} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 text-center">
-                <div className={`w-10 h-10 ${s.bg} rounded-xl flex items-center justify-center mx-auto mb-3`}>{s.icon}</div>
-                <p className="text-2xl font-bold text-gray-900">{s.value}</p>
-                <p className="text-sm text-gray-500">{s.label}</p>
+              <div key={s.label} className="flex min-w-0 items-center gap-3 bg-white rounded-xl p-3 border border-gray-200">
+                <div className={`w-9 h-9 shrink-0 ${s.bg} rounded-lg flex items-center justify-center`}>{s.icon}</div>
+                <div className="min-w-0"><p className="text-lg font-semibold leading-tight text-gray-900">{s.value}</p>
+                <p className="text-xs text-gray-600">{s.label}</p></div>
               </div>
             ))}
           </div>
@@ -243,16 +244,17 @@ const AuctionPage: React.FC = () => {
       </section>
 
       {/* ── Auction list ─────────────────────────────────────────────── */}
-      <section className="py-12 lg:py-16">
+      <section className="py-6 sm:py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <h2 className="text-3xl font-bold text-gray-900">Аукционы</h2>
-            <div className="flex gap-2 flex-wrap">
+          <div className="mb-4">
+            <div className="mx-auto grid max-w-3xl grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Фильтр аукционов">
               {FILTERS.map(f => (
                 <button
                   key={f.value}
+                  type="button"
                   onClick={() => setFilter(f.value)}
-                  className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+                  aria-pressed={filter === f.value}
+                  className={`min-h-10 w-full px-2 py-2 rounded-lg text-sm font-medium transition-colors ${
                     filter === f.value
                       ? 'bg-amber-600 text-white'
                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
@@ -264,20 +266,14 @@ const AuctionPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="space-y-6">
+          <div className="space-y-3">
             {loading ? (
               <div className="text-center py-12 text-gray-400">
                 <Loader2 className="w-8 h-8 mx-auto animate-spin mb-3" />
                 <p>Загрузка аукционов...</p>
               </div>
             ) : auctions.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <Inbox className="w-8 h-8 text-gray-400" />
-                </div>
-                <p className="text-gray-500 text-lg">Нет аукционов</p>
-                <p className="text-gray-400 text-sm mt-1">В данной категории пока нет аукционов</p>
-              </div>
+              <p className="text-sm text-gray-500">В этой категории пока нет аукционов.</p>
             ) : (
               auctions.map(a => {
                 const info = getStatusInfo(a);
@@ -287,12 +283,12 @@ const AuctionPage: React.FC = () => {
                 const countdown = countdowns[a.auction_id];
 
                 return (
-                  <div key={a.auction_id} className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                    <div className="p-6">
+                  <div key={a.auction_id} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                    <div className="p-4 sm:p-5">
                       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-3 mb-2">
-                            <h3 className="text-xl font-bold text-gray-900 truncate">{a.name || 'Без названия'}</h3>
+                            <h3 className="text-lg font-semibold text-gray-900 break-words">{a.name || 'Без названия'}</h3>
                             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 ${
                               info.isLive ? 'bg-red-500 text-white' :
                               info.label === 'Скоро' ? 'bg-blue-100 text-blue-700' :
@@ -310,7 +306,7 @@ const AuctionPage: React.FC = () => {
                             <span className="flex items-center gap-1"><Hand className="w-4 h-4" /> {a.total_bids ?? 0} ставок</span>
                           </div>
                         </div>
-                        <div className="flex flex-col items-end gap-3 flex-shrink-0">
+                        <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between gap-3 sm:shrink-0">
                           {info.isActive && countdown && (
                             <div className="text-right">
                               <p className="text-xs text-gray-500 mb-1">Осталось</p>
@@ -327,7 +323,8 @@ const AuctionPage: React.FC = () => {
                           )}
                           <button
                             onClick={() => toggleDetails(a.auction_id, a.status)}
-                            className="flex items-center gap-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors"
+                            aria-expanded={!!isExpanded}
+                            className="flex min-h-10 items-center gap-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-lg text-sm font-medium transition-colors"
                           >
                             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                             Подробнее
@@ -337,7 +334,7 @@ const AuctionPage: React.FC = () => {
                     </div>
 
                     {isExpanded && (
-                      <div className="border-t border-gray-100 bg-gray-50 p-6">
+                        <div className="border-t border-gray-100 bg-gray-50 p-3 sm:p-4">
                         {isLotsLoading ? (
                           <div className="text-center py-4 text-gray-400 text-sm">
                             <Loader2 className="w-5 h-5 mx-auto animate-spin mb-2" />Загрузка лотов...
@@ -360,7 +357,7 @@ const AuctionPage: React.FC = () => {
                                     </div>
                                   )}
                                   <div className="p-4">
-                                    <h4 className="font-bold text-gray-900 mb-1 truncate">{lot.artwork_title || 'Без названия'}</h4>
+                                    <h4 className="font-bold text-gray-900 mb-1 break-words">{lot.artwork_title || 'Без названия'}</h4>
                                     {lot.artwork_artist
                                       ? <p className="text-sm text-gray-500 mb-3">{lot.artwork_artist}</p>
                                       : <div className="mb-3" />
@@ -419,26 +416,10 @@ const AuctionPage: React.FC = () => {
         </div>
       </section>
 
-      {/* ── CTA ──────────────────────────────────────────────────────── */}
-      <section className="py-12 lg:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-3xl p-10 lg:p-16 text-center text-white" style={{ background: 'linear-gradient(135deg, #d97706, #b45309)' }}>
-            <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
-              <UserCheck className="w-8 h-8" />
-            </div>
-            <h2 className="text-3xl lg:text-4xl font-bold mb-4">Мой кабинет участника</h2>
-            <p className="text-lg text-amber-100 max-w-2xl mx-auto mb-8">
-              Отслеживайте ваши ставки, выигранные лоты и историю участия в аукционах.
-            </p>
-            <Link
-              to="/auction-participant"
-              className="inline-flex items-center gap-2 bg-white text-amber-700 hover:bg-amber-50 px-8 py-3 rounded-xl font-semibold transition-colors"
-            >
-              <LayoutDashboard className="w-5 h-5" />Перейти в кабинет
-            </Link>
-          </div>
-        </div>
-      </section>
+      <nav aria-label="Информация об аукционе" className="mx-auto flex max-w-7xl flex-wrap justify-center gap-2 px-4 pb-8 sm:px-6 lg:px-8">
+        <Link to="/legal/auction-rules" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Правила аукциона</Link>
+        <Link to="/auction/finance" className="rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-50">Задаток и расчёты</Link>
+      </nav>
 
       {/* ── Bid modal ────────────────────────────────────────────────── */}
       {bidModal.open && bidModal.lot && (

@@ -6,13 +6,13 @@ export const artworkService = {
   // Получить все экспонаты
   async getAllArtworks(): Promise<Artwork[]> {
     const response = await api.get('/artworks');
-    return response.data;
+    return response.data.artworks ?? response.data;
   },
 
   // Получить экспонат по ID
   async getArtworkById(id: number): Promise<Artwork> {
     const response = await api.get(`/artworks/${id}`);
-    return response.data;
+    return response.data.artwork ?? response.data;
   },
 
   // Поиск экспонатов
